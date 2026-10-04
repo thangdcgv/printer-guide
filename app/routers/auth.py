@@ -16,7 +16,7 @@ router = APIRouter(
     tags=["Authentication"],
 )
 
-# Mã định danh cho App Thư viện
+# Mã định danh riêng cho App Thư viện
 APP_CODE = "LIBRARY"
 
 ENV = os.getenv("ENV", "development").lower()
@@ -47,6 +47,7 @@ def _hash_token(token: str) -> str:
 
 
 def register_user_session(auth_id: str, access_token: str, request: Request):
+    """Ghi nhận phiên làm việc mới cho APP_CODE hiện tại."""
     try:
         token_hash = _hash_token(access_token)
         user_agent = request.headers.get("user-agent", "Unknown")[:255]
@@ -64,20 +65,14 @@ def register_user_session(auth_id: str, access_token: str, request: Request):
         logger.error(f"❌ Lỗi ghi nhận user session: {exc}")
 
 
-def revoke_all_other_sessions(auth_id: str, current_token: Optional[str] = None):
+def revoke_app_sessions(auth_id: str):
+    """Xóa tất cả phiên cũ của tài khoản thuộc riêng APP_CODE này (Giữ nguyên các app_code khác)."""
     try:
-        # ✅ Chỉ xóa các phiên thuộc riêng App LIBRARY
-        query = (
-            supabase_admin.table("user_sessions")
-            .delete()
-            .eq("app_code", APP_CODE)
-            .or_(f"user_id.eq.{auth_id},auth_id.eq.{auth_id}")
-        )
-        if current_token:
-            query = query.neq("access_token_hash", _hash_token(current_token))
-        query.execute()
+        supabase_admin.table("user_sessions").delete().eq(
+            "app_code", APP_CODE
+        ).or_(f"user_id.eq.{auth_id},auth_id.eq.{auth_id}").execute()
     except Exception as exc:
-        logger.error(f"❌ Lỗi xoá session cũ: {exc}")
+        logger.error(f"❌ Lỗi xoá session cũ của app {APP_CODE}: {exc}")
 
 
 def revoke_current_session(access_token: str):
@@ -139,7 +134,7 @@ def get_admin_profile(auth_id: str) -> Optional[dict]:
         result = (
             supabase_admin
             .table("quan_tri_vien")
-            .select("id, auth_id, username, email, ho_ten, role, nhan_vien_id, chuc_danh")
+            .select("id, auth_id, username, email, ho_ten, role")
             .eq("auth_id", auth_id)
             .limit(1)
             .execute()
@@ -155,7 +150,7 @@ def get_admin_profile(auth_id: str) -> Optional[dict]:
 # =========================================================
 
 def authenticate_session(request: Request, response: Optional[Response] = None) -> Optional[dict]:
-    """Xác thực session, tự động refresh token nếu hết hạn, và kiểm tra thiết bị."""
+    """Xác thực session, tự động refresh token nếu hết hạn, và kiểm tra tính hợp lệ trong DB."""
     if hasattr(request.state, "user_profile") and request.state.user_profile:
         return request.state.user_profile
 
@@ -179,7 +174,6 @@ def authenticate_session(request: Request, response: Optional[Response] = None) 
     # BƯỚC 2: TỰ ĐỘNG REFRESH TOKEN (Nếu Access Token hết hạn)
     if not user_id_from_jwt and refresh_token:
         try:
-            # Lấy token mới từ Supabase
             session_resp = supabase.auth.set_session(access_token or "", refresh_token)
             if session_resp and session_resp.user:
                 user_id_from_jwt = session_resp.user.id
@@ -187,11 +181,9 @@ def authenticate_session(request: Request, response: Optional[Response] = None) 
                 new_access_token = session_resp.access_token
                 new_refresh_token = session_resp.refresh_token
                 
-                # Ghi đè Cookie mới lên trình duyệt
                 if response:
                     set_auth_cookies(response, new_access_token, new_refresh_token)
                 
-                # Cập nhật Hash mới vào bảng user_sessions
                 old_hash = _hash_token(access_token) if access_token else ""
                 new_hash = _hash_token(new_access_token)
                 
@@ -199,30 +191,29 @@ def authenticate_session(request: Request, response: Optional[Response] = None) 
                     {"access_token_hash": new_hash}
                 ).eq("access_token_hash", old_hash).execute()
                 
-                # Cập nhật biến access_token để chạy Bước 3
                 access_token = new_access_token
                 
         except Exception as exc:
             logger.warning(f"❌ Refresh token thất bại (có thể đã hết hạn 7 ngày): {exc}")
             return None
 
-    # Nếu cả 2 bước không lấy được User ID -> Bắt buộc Login lại
     if not user_id_from_jwt:
         return None
 
-    # BƯỚC 3: Kiểm tra trong Database xem có bị văng do đăng nhập nơi khác không
+    # BƯỚC 3: Kiểm tra trong DB xem session token hash này có còn tồn tại không
+    # (Nếu tài khoản đăng nhập ở thiết bị mới trên LIBRARY, session_hash cũ đã bị xóa ở đây)
     try:
         token_hash = _hash_token(access_token)
         session_check = (
             supabase_admin.table("user_sessions")
-            .select("id, user_id, auth_id") # Sửa lỗi: Cần select user_id/auth_id để kiểm tra
+            .select("id, user_id, auth_id")
             .eq("app_code", APP_CODE)
             .eq("access_token_hash", token_hash)
             .limit(1)
             .execute()
         )
         if not session_check.data:
-            return None # Bị xóa khỏi DB do chọn "Đăng xuất thiết bị khác"
+            return None  # Phiên đã bị thu hồi do đăng nhập từ nơi khác trên App LIBRARY
             
         session_data = session_check.data[0]
         auth_id = getattr(request.state, "auth_id", None) or session_data.get("user_id") or session_data.get("auth_id")
@@ -273,9 +264,8 @@ def handle_login(
     request: Request,
     username: str = Form(...),
     password: str = Form(...),
-    login_action: Optional[str] = Form(None),
 ):
-    """Xử lý đăng nhập và phát hiện xung đột thiết bị."""
+    """Xử lý đăng nhập, tự động xóa phiên cũ của riêng App LIBRARY và đăng ký phiên mới."""
     clean_username = username.strip()
     clean_password = password
 
@@ -306,32 +296,10 @@ def handle_login(
         if not user_profile:
             return render_login_error(request, "Tài khoản chưa được cấp quyền.", status.HTTP_403_FORBIDDEN)
 
-        existing_sessions = (
-            supabase_admin.table("user_sessions")
-            .select("id, user_agent, created_at")
-            .eq("app_code", APP_CODE)
-            .or_(f"user_id.eq.{user.id},auth_id.eq.{user.id}")
-            .execute()
-        )
-
-        has_other_sessions = len(existing_sessions.data) > 0
-
-        if has_other_sessions and not login_action:
-            other_device_info = existing_sessions.data[0].get("user_agent", "Thiết bị khác")
-            return templates.TemplateResponse(
-                "admin_login.html",
-                {
-                    "request": request,
-                    "show_conflict_warning": True,
-                    "username": username,
-                    "password": password,
-                    "other_device_info": other_device_info,
-                },
-            )
-
-        if login_action == "force_single":
-            revoke_all_other_sessions(user.id)
+        # 1. TỰ ĐỘNG XÓA TẤT CẢ PHIÊN CỦA APP LIBRARY (Không đụng đến các app_code khác như CENTER)
+        revoke_app_sessions(user.id)
         
+        # 2. ĐĂNG KÝ PHIÊN MỚI
         register_user_session(user.id, session.access_token, request)
 
         role = str(user_profile.get("role", "")).strip().lower()

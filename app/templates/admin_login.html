@@ -333,35 +333,6 @@
     </div>
 </div>
 
-<!-- POPUP CẢNH BÁO ĐĂNG NHẬP TRÙNG (Hiển thị khi Backend kích hoạt show_conflict_warning) -->
-{% if show_conflict_warning %}
-<div class="modal-overlay">
-    <div class="modal-card">
-        <div class="modal-icon">⚠️</div>
-        <h3>Tài Khoản Đang Đăng Nhập</h3>
-        <p class="modal-desc">
-            Tài khoản này hiện đang được mở trên một thiết bị khác:
-            <span class="device-info">{{ other_device_info or 'Thiết bị khác' }}</span>
-        </p>
-
-        <form method="POST" action="/admin/login">
-            <!-- Giữ thông tin đăng nhập để submit tiếp -->
-            <input type="hidden" name="username" value="{{ username }}">
-            <input type="hidden" name="password" value="{{ password }}">
-
-            <div class="modal-actions">
-                <button type="submit" name="login_action" value="force_single" class="btn-modal btn-modal-danger">
-                    🚫 Đăng xuất nơi khác & Vào thiết bị này
-                </button>
-                <button type="submit" name="login_action" value="allow_concurrent" class="btn-modal btn-modal-secondary">
-                    🔄 Bỏ qua, tiếp tục dùng song song
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
-{% endif %}
-
 <script>
     document.addEventListener("DOMContentLoaded", function () {
         const form = document.getElementById("loginForm");
