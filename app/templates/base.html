@@ -673,27 +673,31 @@
 
         <!-- NAVIGATION -->
         <nav class="app-nav" aria-label="Điều hướng chính">
+            {# Gộp kiểm tra đăng nhập chung cho cả user và admin #}
+            {% set current_user = (user if user is defined and user else admin) %}
+            {% set is_logged_in = current_user or request.cookies.get("admin_session") or request.cookies.get("user_session") %}
+        
             <div class="nav-group">
                 <a href="/" class="btn btn-home">
                     🏠 <span>Trang chủ</span>
                 </a>
-
-                {% if admin or request.cookies.get("admin_session") %}
+        
+                {% if is_logged_in %}
                     <a href="/admin" class="btn btn-dashboard">
                         📊 <span>Dashboard</span>
                     </a>
                 {% endif %}
             </div>
-
+        
             <div class="nav-group nav-group-right">
-                {% if admin or request.cookies.get("admin_session") %}
-                    {% if admin and admin.ho_ten %}
+                {% if is_logged_in %}
+                    {% if current_user and (current_user.ho_ten or current_user.username) %}
                         <span class="account-badge">
                             <span class="account-dot" aria-hidden="true"></span>
-                            <span>{{ admin.ho_ten }}</span>
+                            <span>{{ current_user.ho_ten or current_user.username }}</span>
                         </span>
                     {% endif %}
-
+        
                     <form method="post" action="/admin/logout" class="m-0">
                         <button type="submit" class="btn btn-logout">
                             🚪 <span>Thoát</span>
