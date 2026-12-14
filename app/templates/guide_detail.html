@@ -312,11 +312,90 @@
         padding: 8px 6px;
     }
 }
+
+/* =====================================================
+   ĐỊNH DẠNG IN TÀI LIỆU STEP-BY-STEP (CHUẨN KHỔ A4)
+===================================================== */
+.print-only-header {
+    display: none;
+}
+
+@media print {
+    @page {
+        size: A4;
+        margin: 12mm 14mm;
+    }
+
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    /* Ẩn thanh điều hướng của base.html, widget hỗ trợ và các nút web */
+    nav, header, footer, .navbar, .no-print,
+    .guide-back-link, .step-action-buttons, .related-section,
+    iframe, .ratio {
+        display: none !important;
+    }
+
+    .print-only-header {
+        display: flex !important;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid #0f172a;
+        padding-bottom: 8px;
+        margin-bottom: 12px;
+        font-size: 0.78rem;
+        color: #334155;
+    }
+
+    .guide-detail-wrapper {
+        max-width: 100% !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .guide-main-card,
+    .step-item-card {
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        padding: 12px 14px !important;
+        margin-bottom: 12px !important;
+        border-radius: 6px !important;
+    }
+
+    /* Tránh tiêu đề bước nằm trơ trọi cuối trang hoặc cắt đôi ảnh/ý nhỏ */
+    .step-header-wrap {
+        break-after: avoid;
+        page-break-after: avoid;
+    }
+
+    .sub-step-box,
+    .step-image-container,
+    .guide-note-box,
+    .guide-sub-note-box,
+    .guide-main-banner {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .guide-main-banner img,
+    .step-image-container img,
+    .sub-step-box img {
+        max-height: 250px !important;
+        width: auto !important;
+        max-width: 100% !important;
+        object-fit: contain !important;
+    }
+}
 </style>
 
 <div class="guide-detail-wrapper">
     <!-- Nút quay lại trang kết quả tìm kiếm / trang trước -->
-    <div>
+    <div class="no-print">
         <a href="javascript:history.back()" class="guide-back-link">
             ← Quay lại kết quả tìm kiếm
         </a>
@@ -349,6 +428,12 @@
 
         <!-- HEADER BÀI HƯỚNG DẪN (DÀNH CHO KHÁCH HÀNG & ADMIN) -->
         <div class="guide-main-card">
+            <!-- Header chỉ hiện khi in ra giấy / PDF -->
+            <div class="print-only-header">
+                <strong>CÔNG TY TNHH MÁY IN ĐẠI THÀNH — HƯỚNG DẪN KỸ THUẬT</strong>
+                <span id="printGuideUrl"></span>
+            </div>
+
             <div class="d-flex justify-content-between align-items-start gap-2 mb-2 flex-wrap">
                 {% if guide.printer_model %}
                 <div>
@@ -358,8 +443,17 @@
                 </div>
                 {% endif %}
 
-                {# KHU VỰC BÊN PHẢI: CHIA SẺ & CÔNG CỤ QUẢN TRỊ #}
-                <div class="d-flex align-items-center gap-2 ms-auto">
+                {# KHU VỰC BÊN PHẢI: IN TÀI LIỆU, CHIA SẺ & CÔNG CỤ QUẢN TRỊ #}
+                <div class="d-flex align-items-center gap-2 ms-auto flex-wrap no-print">
+                    <!-- NÚT IN BÀI VIẾT (LUÔN PUBLIC CHO KHÁCH & KTV) -->
+                    <button type="button"
+                            onclick="printGuideArticle()"
+                            class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
+                            style="font-size: 0.775rem; font-weight: 600;"
+                            title="In tài liệu hướng dẫn từng bước (A4 / Lưu PDF)">
+                        <i class="fa-solid fa-print"></i> In hướng dẫn
+                    </button>
+
                     <div class="dropdown">
                         <button class="btn btn-outline-primary btn-sm dropdown-toggle d-inline-flex align-items-center gap-1" 
                                 type="button" 
@@ -448,7 +542,7 @@
                 <a href="{{ clean_banner_url }}" target="_blank" title="Bấm vào ảnh để xem kích thước lớn">
                     <img src="{{ clean_banner_url }}" alt="Ảnh minh họa {{ guide.title }}">
                 </a>
-                <div style="font-size: 0.7rem; color: #64748b; margin-top: 6px; font-style: italic;">
+                <div class="no-print" style="font-size: 0.7rem; color: #64748b; margin-top: 6px; font-style: italic;">
                     🔍 Bấm vào ảnh để xem kích thước lớn hơn
                 </div>
             </div>
@@ -457,7 +551,7 @@
 
             <!-- 🎥 VIDEO HƯỚNG DẪN TỔNG QUAN -->
             {% if guide.video_url %}
-            <div class="mt-4 mb-3 p-3 bg-light rounded-3 border">
+            <div class="mt-4 mb-3 p-3 bg-light rounded-3 border no-print">
                 <h6 class="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
                     🎥 Video Hướng Dẫn Tổng Quan
                 </h6>
@@ -535,14 +629,14 @@
                                 {% endif %}
                             {% endfor %}
                         </div>
-                        <div style="font-size: 0.7rem; color: #64748b; margin-top: 8px; font-style: italic; text-align: center;">
+                        <div class="no-print" style="font-size: 0.7rem; color: #64748b; margin-top: 8px; font-style: italic; text-align: center;">
                             🔍 Bấm vào ảnh để xem kích thước lớn hơn
                         </div>
                     </div>
                     {% endif %}
 
                     <!-- Nhóm nút hành động dành cho khách -->
-                    <div class="step-action-buttons">
+                    <div class="step-action-buttons no-print">
                         {% if step.video_url %}
                         <a href="{{ step.video_url }}" target="_blank" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
                             🎬 Xem Video hướng dẫn
@@ -588,7 +682,7 @@
                                                 <a href="{{ clean_sub_url }}" target="_blank" title="Bấm vào ảnh để xem kích thước lớn">
                                                     <img src="{{ clean_sub_url }}" alt="Minh họa ý {{ sub.sub_order }}" class="img-fluid rounded" style="max-height: 240px; width: auto; object-fit: contain; display: block; margin: 0 auto;">
                                                 </a>
-                                                <span style="font-size: 0.675rem; color: #64748b; margin-top: 4px; display: block; font-style: italic;">
+                                                <span class="no-print" style="font-size: 0.675rem; color: #64748b; margin-top: 4px; display: block; font-style: italic;">
                                                     🔍 Bấm để phóng to
                                                 </span>
                                             </div>
@@ -612,7 +706,7 @@
         </div>
 
         <!-- NÚT TRỞ VỀ ĐẦU TRANG & KHỐI ĐIỀU HƯỚNG -->
-        <div class="mt-5 pt-4 border-top">
+        <div class="mt-5 pt-4 border-top no-print">
 
             <!-- 0. NÚT TRỞ VỀ ĐẦU TRANG -->
             <div class="d-flex justify-content-end mb-4">
@@ -795,6 +889,16 @@ function copyPublicLink(guideId) {
         prompt("Sao chép liên kết:", shareUrl);
     });
 }
+
+// 5. IN TÀI LIỆU HƯỚNG DẪN STEP-BY-STEP
+function printGuideArticle() {
+    const urlSpan = document.getElementById('printGuideUrl');
+    if (urlSpan) {
+        urlSpan.textContent = getPublicGuideUrl('{{ guide.id }}');
+    }
+    window.print();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     // Lắng nghe sự kiện thay đổi chế độ toàn màn hình
     const handleFullscreenChange = () => {
