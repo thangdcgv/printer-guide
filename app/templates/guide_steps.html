@@ -171,7 +171,7 @@
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
-        z-index: 99999 !important; /* Tăng z-index lên cao nhất */
+        z-index: 990 !important; /* Luôn nằm dưới modal (z-index: 1000) */
         transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
         outline: none !important;
     }
@@ -287,7 +287,7 @@
                         <!-- Các nút thao tác Sửa/Xóa Bước lớn (Chỉ Admin hoặc Tác giả) -->
                         {% if user and (user.role == 'admin' or user.role == 'super admin' or user.role == 'system admin' or (guide.created_by and guide.created_by == user.id)) %}
                         <div style="display: flex; gap: 6px; align-items: center; white-space: nowrap;">
-                            <button type="button" class="action-icon-btn" title="Sửa bước" data-step='{{ step | tojson | safe }}' onclick="openEditModal(this)" style="color: #2563eb;">
+                            <button type="button" class="action-icon-btn" title="Sửa bước" data-step="{{ step | tojson | forceescape }}" onclick="openEditModal(this)" style="color: #2563eb;">
                                 <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" style="width: 16px; height: 16px;"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.862 4.487Zm0 0L19.5 7.125"/></svg>
                             </button>
                             <form action="/admin/guide-step/{{ step.id }}/delete" method="POST" onsubmit="return confirm('Bạn có chắc chắn muốn xóa bước lớn này? (Toàn bộ bước con bên trong cũng sẽ bị xóa)');" style="display: inline; margin: 0;">
@@ -318,19 +318,32 @@
                         {% endif %}
 
                         <!-- Media đính kèm -->
-                        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
                             {% if step.image_urls %}
                                 {% set img_list = step.image_urls.split(',') if step.image_urls is string else step.image_urls %}
                                 {% for img in img_list %}
-                                    {% if img.strip() %}
-                                    <a href="{{ img.strip() }}" target="_blank" title="Xem ảnh {{ loop.index }}" style="background: #f1f5f9; padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; color: #2563eb; font-weight: 500; text-decoration: none; border: 1px solid #e2e8f0; white-space: nowrap; transition: background 0.15s;" onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f1f5f9'">🖼️ Ảnh {{ loop.index }}</a>
+                                    {% set clean_img = img.strip() %}
+                                    {% if clean_img and (clean_img.startswith(('http://', 'https://')) or (clean_img.startswith('/') and not clean_img.startswith('//'))) %}
+                                    <a href="{{ clean_img }}" target="_blank" rel="noopener noreferrer" title="Xem ảnh {{ loop.index }}" style="background: #f1f5f9; padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; color: #2563eb; font-weight: 500; text-decoration: none; border: 1px solid #e2e8f0; white-space: nowrap;">🖼️ Ảnh {{ loop.index }}</a>
                                     {% endif %}
                                 {% endfor %}
                             {% endif %}
-                            {% if step.video_urls %}
-                            <a href="{{ step.video_urls }}" target="_blank" title="Xem video" style="background: #fef2f2; padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; color: #dc2626; font-weight: 500; text-decoration: none; border: 1px solid #fecaca; white-space: nowrap; transition: background 0.15s;" onmouseover="this.style.background='#fee2e2'" onmouseout="this.style.background='#fef2f2'">🎬 Video</a>
+
+                            {% if step.download_url and step.download_url != 'https://...' and step.download_url.strip().startswith(('http://', 'https://')) %}
+                            <a href="{{ step.download_url.strip() }}" target="_blank" rel="noopener noreferrer" style="background: #ecfdf5; padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; color: #047857; font-weight: 600; text-decoration: none; border: 1px solid #a7f3d0; white-space: nowrap;">📥 Bộ cài / File tải</a>
                             {% endif %}
                         </div>
+
+                        {% set raw_video = step.video_url if step.video_url else step.video_urls %}
+                        {% if raw_video %}
+                            {% set video_list = raw_video.split(',') if raw_video is string else raw_video %}
+                            {% for v in video_list %}
+                                {% set clean_v = v.strip() %}
+                                {% if clean_v %}
+                                <div class="video-embed-slot mb-2" data-video-url="{{ clean_v }}" style="max-width: 520px;"></div>
+                                {% endif %}
+                            {% endfor %}
+                        {% endif %}
 
                         <!-- ================= KHU VỰC QUẢN LÝ BƯỚC CON (SUB-STEPS) ================= -->
                         <div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed #e2e8f0;">
@@ -394,7 +407,7 @@
 
                                         <!-- 🔗 Giữ link cũ hoặc nhập link ngoài -->
                                         <input type="url" name="image_url" value="{{ sub.image_url or '' }}" placeholder="🔗 Link URL ảnh (hoặc giữ nguyên link cũ)..." style="width: 100%;" class="modern-input">
-                                        <input type="text" name="content" value="{{ sub.content }}" required style="width: 100%;" class="modern-input" placeholder="Nội dung các bước chi tiết...">
+                                        <textarea name="content" rows="2" required style="width: 100%;" class="modern-textarea" placeholder="Nội dung các bước chi tiết...">{{ sub.content or '' }}</textarea>
                                         <input type="text" name="note" value="{{ sub.note or '' }}" placeholder="⚠️ Lưu ý nếu có..." style="width: 100%;" class="modern-input">
                                         
                                         <div style="display: flex; gap: 6px; width: 100%; justify-content: flex-end; margin-top: 4px;">
@@ -421,7 +434,7 @@
 
                                 <!-- 🔗 Hoặc nhập link ảnh URL bên ngoài -->
                                 <input type="url" name="image_url" placeholder="🔗 Hoặc nhập link URL ảnh..." style="width: 100%;" class="modern-input">
-                                <input type="text" name="content" placeholder="Nội dung các bước chi tiết..." required style="width: 100%;" class="modern-input">
+                                <textarea name="content" rows="2" placeholder="Nội dung các bước chi tiết..." required style="width: 100%;" class="modern-textarea"></textarea>
                                 <input type="text" name="note" placeholder="⚠️ Lưu ý nếu có..." style="width: 100%;" class="modern-input">
                                 
                                 <button type="submit" style="background: #0284c7; color: white; border: none; padding: 8px 14px; border-radius: 8px; font-size: 0.8rem; cursor: pointer; font-weight: 600; width: 100%; transition: background 0.15s;" onmouseover="this.style.background='#0369a1'" onmouseout="this.style.background='#0284c7'">+ Thêm ý chi tiết</button>
@@ -453,7 +466,7 @@
         </div>
         
         <!-- FORM HỖ TRỢ UPLOAD FILE (enctype="multipart/form-data") -->
-        <form id="stepForm" method="POST" action="/admin/guide-step/add/{{ guide.id }}" enctype="multipart/form-data">
+        <form id="stepForm" method="POST" action="/admin/guide-step/add/{{ guide.id }}" data-guide-id="{{ guide.id }}" enctype="multipart/form-data">
             <input type="hidden" name="guide_id" value="{{ guide.id }}">
             <input type="hidden" id="step_id" name="step_id" value="">
             
@@ -505,8 +518,9 @@
 
             <div class="modal-grid-2" style="display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 1rem;">
                 <div>
-                    <label style="display: block; font-size: 0.78rem; font-weight: 600; color: #475569; margin-bottom: 6px;">Đường dẫn Video (YouTube URL)</label>
-                    <input type="url" id="video_url" name="video_url" class="modern-input" placeholder="https://youtube.com/...">
+                    <label for="video_url" style="display: block; font-size: 0.78rem; font-weight: 600; color: #475569; margin-bottom: 6px;">Đường dẫn Video (YouTube URL hoặc .mp4)</label>
+                    <input type="url" id="video_url" name="video_url" class="modern-input" placeholder="https://www.youtube.com/watch?v=... hoặc https://youtu.be/...">
+                    <div id="modalVideoPreview" style="display: none; margin-top: 8px; max-width: 100%;"></div>
                 </div>
             </div>
 
@@ -536,175 +550,361 @@
 </button>
 <script>
     const modal = document.getElementById('stepModal');
-    const form = document.getElementById('stepForm');
+    const stepForm = document.getElementById('stepForm');
+    const guideId = stepForm ? stepForm.dataset.guideId : '';
     const modalTitle = document.getElementById('modalTitle');
     const imageContainer = document.getElementById('imageInputsContainer');
-    // Tự động sao lưu Form vào localStorage chống mất dữ liệu
-    const DRAFT_KEY = "ktv_form_draft_" + window.location.pathname;
+    const filePreviewContainer = document.getElementById('filePreviewContainer');
+    const modalVideoInput = document.getElementById('video_url');
+    const modalVideoPreview = document.getElementById('modalVideoPreview');
+    let previewObjectUrls = [];
 
-    document.addEventListener("DOMContentLoaded", () => {
-        // 1. Khôi phục dữ liệu nháp nếu có
-        const savedDraft = localStorage.getItem(DRAFT_KEY);
-        if (savedDraft) {
-            try {
-                const data = JSON.parse(savedDraft);
-                Object.keys(data).forEach(key => {
-                    const field = document.querySelector(`[name="${key}"]`);
-                    if (field && field.type !== "file") field.value = data[key];
-                });
-            } catch (e) { console.error("Lỗi đọc bản nháp:", e); }
+    const YT_HOSTS = new Set([
+        'youtube.com', 'www.youtube.com', 'm.youtube.com',
+        'youtu.be', 'youtube-nocookie.com', 'www.youtube-nocookie.com'
+    ]);
+    const YT_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
+    const DIRECT_VIDEO_RE = /\.(mp4|webm|ogg)(\?|#|$)/i;
+
+    function parseSafeHttpUrl(raw) {
+        if (!raw) return null;
+        try {
+            const u = new URL(raw.trim());
+            return (u.protocol === 'https:' || u.protocol === 'http:') ? u : null;
+        } catch {
+            return null;
+        }
+    }
+
+    function parseYouTubeStartSeconds(tParam) {
+        if (!tParam) return 0;
+        if (/^\d+$/.test(tParam)) return parseInt(tParam, 10);
+        const m = tParam.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i);
+        if (!m) return 0;
+        return (parseInt(m[1] || 0, 10) * 3600) + (parseInt(m[2] || 0, 10) * 60) + parseInt(m[3] || 0, 10);
+    }
+
+    function getYouTubeEmbedUrl(urlObj) {
+        if (!urlObj || !YT_HOSTS.has(urlObj.hostname.toLowerCase())) return null;
+        let id = '';
+        const parts = urlObj.pathname.split('/').filter(Boolean);
+        if (urlObj.hostname.toLowerCase() === 'youtu.be') {
+            id = parts[0] || '';
+        } else if (urlObj.searchParams.get('v')) {
+            id = urlObj.searchParams.get('v');
+        } else if (['embed', 'shorts', 'live'].includes(parts[0])) {
+            id = parts[1] || '';
+        }
+        if (!YT_ID_RE.test(id)) return null;
+        const start = parseYouTubeStartSeconds(urlObj.searchParams.get('t') || urlObj.searchParams.get('start'));
+        return `https://www.youtube.com/embed/${encodeURIComponent(id)}?rel=0${start > 0 ? `&start=${start}` : ''}`;
+    }
+
+    function renderVideoEmbed(rawUrl, container) {
+        if (!container) return;
+        container.replaceChildren();
+        const urlObj = parseSafeHttpUrl(rawUrl);
+        if (!urlObj) {
+            container.style.display = 'none';
+            return;
+        }
+        container.style.display = 'block';
+
+        const ytEmbed = getYouTubeEmbedUrl(urlObj);
+        if (ytEmbed) {
+            const wrap = document.createElement('div');
+            wrap.style.cssText = 'position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;border:1px solid #e2e8f0;background:#000;';
+            const iframe = document.createElement('iframe');
+            iframe.src = ytEmbed;
+            iframe.title = 'Video hướng dẫn YouTube';
+            iframe.loading = 'lazy';
+            iframe.style.cssText = 'width:100%;height:100%;border:0;';
+            iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+            iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
+            iframe.setAttribute('allowfullscreen', '');
+            wrap.appendChild(iframe);
+            container.appendChild(wrap);
+            return;
         }
 
-        // 2. Lắng nghe thay đổi để lưu nháp tự động
-        const form = document.querySelector("form");
-        if (form) {
-            form.addEventListener("input", () => {
-                const formData = new FormData(form);
-                const data = Object.fromEntries(formData.entries());
-                localStorage.setItem(DRAFT_KEY, JSON.stringify(data));
-            });
-
-            // 3. Xóa bản nháp khi submit thành công
-            form.addEventListener("submit", () => {
-                localStorage.removeItem(DRAFT_KEY);
-            });
+        if (DIRECT_VIDEO_RE.test(urlObj.pathname)) {
+            const video = document.createElement('video');
+            video.src = urlObj.href;
+            video.controls = true;
+            video.preload = 'metadata';
+            video.style.cssText = 'width:100%;max-height:300px;border-radius:10px;border:1px solid #e2e8f0;background:#000;';
+            container.appendChild(video);
+            return;
         }
-    });
-    // Hàm thêm 1 dòng input nhập link ảnh
+
+        const link = document.createElement('a');
+        link.href = urlObj.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:#fef2f2;padding:6px 12px;border-radius:8px;font-size:0.8rem;color:#dc2626;font-weight:500;text-decoration:none;border:1px solid #fecaca;';
+        link.textContent = '🎬 Mở video ngoài ↗';
+        container.appendChild(link);
+    }
+
+    // Chuyển dữ liệu HTML cũ bị dính <div> / <a> về văn bản thuần + URL sạch (dùng DOMParser an toàn)
+    function stripHtmlToCleanText(raw) {
+        if (raw === null || raw === undefined) return '';
+        const str = String(raw);
+        if (!/<[a-z][\s\S]*>/i.test(str)) return str;
+
+        const doc = new DOMParser().parseFromString(str, 'text/html');
+        const BLOCK_TAGS = new Set(['DIV', 'P', 'LI', 'TR', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE']);
+
+        function walk(node) {
+            if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || '';
+            if (node.nodeType !== Node.ELEMENT_NODE) return '';
+
+            const tag = node.tagName;
+            if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'IMG') return '';
+            if (tag === 'BR') return '\n';
+
+            const inner = Array.from(node.childNodes).map(walk).join('');
+            if (tag === 'A') {
+                const safeHref = parseSafeHttpUrl(node.getAttribute('href'));
+                const label = inner.trim();
+                if (!safeHref) return label;
+                if (!label || label === safeHref.href || label.includes(safeHref.href)) return safeHref.href;
+                return `${label}: ${safeHref.href}`;
+            }
+            if (BLOCK_TAGS.has(tag)) return `\n${inner}\n`;
+            return inner;
+        }
+
+        return walk(doc.body)
+            .replace(/\r\n/g, '\n')
+            .replace(/[ \t]+\n/g, '\n')
+            .replace(/\n[ \t]+/g, '\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+    }
+
+    function clearFilePreviews() {
+        previewObjectUrls.forEach(u => URL.revokeObjectURL(u));
+        previewObjectUrls = [];
+        if (filePreviewContainer) filePreviewContainer.replaceChildren();
+    }
+
+    function previewLocalFiles(input) {
+        clearFilePreviews();
+        if (!input || !input.files || !filePreviewContainer) return;
+
+        Array.from(input.files).forEach(file => {
+            if (!file.type.startsWith('image/')) return;
+            if (file.size > 10 * 1024 * 1024) {
+                alert(`Ảnh "${file.name}" vượt quá 10MB.`);
+                return;
+            }
+            const url = URL.createObjectURL(file);
+            previewObjectUrls.push(url);
+            const img = document.createElement('img');
+            img.src = url;
+            img.alt = file.name;
+            img.style.cssText = 'height:68px;width:68px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;background:#fff;';
+            filePreviewContainer.appendChild(img);
+        });
+    }
+
+    // Thêm ô URL ảnh không dùng innerHTML (chặn DOM XSS)
     function addImageInput(value = '') {
         const div = document.createElement('div');
         div.style.cssText = 'display: flex; gap: 8px; align-items: center;';
-        div.innerHTML = `
-            <input type="url" name="image_url" class="modern-input" placeholder="https://..." value="${value}" style="flex: 1;">
-            <button type="button" onclick="this.parentElement.remove()" style="background: #fee2e2; color: #ef4444; border: 1px solid #fecaca; border-radius: 8px; width: 38px; height: 38px; cursor: pointer; font-weight: bold; flex-shrink: 0; display: flex; align-items: center; justify-content: center;" title="Xóa ảnh này">✕</button>
-        `;
+
+        const input = document.createElement('input');
+        input.type = 'url';
+        input.name = 'image_url';
+        input.className = 'modern-input';
+        input.placeholder = 'https://...';
+        input.value = value;
+        input.style.flex = '1';
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.title = 'Xóa ảnh này';
+        removeBtn.style.cssText = 'background: #fee2e2; color: #ef4444; border: 1px solid #fecaca; border-radius: 8px; width: 38px; height: 38px; cursor: pointer; font-weight: bold; flex-shrink: 0; display: flex; align-items: center; justify-content: center;';
+        removeBtn.textContent = '✕';
+        removeBtn.addEventListener('click', () => div.remove());
+
+        div.append(input, removeBtn);
         imageContainer.appendChild(div);
     }
 
     function openAddModal(button) {
-        modalTitle.innerText = "Thêm bước mới";
-        form.action = "/admin/guide-step/add/{{ guide.id }}";
-        form.reset();
-        
+        modalTitle.textContent = 'Thêm bước mới';
+        stepForm.action = `/admin/guide-step/add/${encodeURIComponent(guideId)}`;
+        stepForm.reset();
+        clearFilePreviews();
+        document.getElementById('step_id').value = '';
         document.getElementById('step_number').value = button ? button.getAttribute('data-next-step') : 1;
         document.getElementById('is_active').checked = true;
-        
-        imageContainer.innerHTML = '';
-        addImageInput(); // Tạo sẵn 1 ô trống khi thêm mới
-        
+
+        imageContainer.replaceChildren();
+        addImageInput();
+        renderVideoEmbed('', modalVideoPreview);
         modal.style.display = 'flex';
     }
 
     function openEditModal(button) {
-        const step = JSON.parse(button.getAttribute('data-step'));
-        modalTitle.innerText = "Chỉnh sửa bước #" + step.step_number;
-        form.action = "/admin/guide-step/" + step.id + "/update/{{ guide.id }}";
-        
-        document.getElementById('step_number').value = step.step_number;
-        document.getElementById('title').value = step.title || '';
-        document.getElementById('content').value = step.content || '';
-        document.getElementById('note').value = step.note || '';
-        document.getElementById('video_url').value = step.video_url || '';
-        document.getElementById('download_url').value = step.download_url || '';
-        document.getElementById('is_active').checked = step.is_active === true || step.is_active == 1;
+        let step;
+        try {
+            step = JSON.parse(button.dataset.step || '{}');
+        } catch (err) {
+            console.error('Lỗi đọc dữ liệu bước:', err);
+            alert('Không thể mở dữ liệu bước này.');
+            return;
+        }
 
-        // Xử lý danh sách ảnh (Khớp với Backend)
-        imageContainer.innerHTML = '';
+        modalTitle.textContent = 'Chỉnh sửa bước #' + (step.step_number ?? '');
+        stepForm.action = `/admin/guide-step/${encodeURIComponent(step.id)}/update/${encodeURIComponent(guideId)}`;
+        clearFilePreviews();
+        const fileInput = document.getElementById('image_files');
+        if (fileInput) fileInput.value = '';
+
+        document.getElementById('step_id').value = step.id || '';
+        document.getElementById('step_number').value = step.step_number ?? 1;
+        document.getElementById('title').value = step.title || '';
+        document.getElementById('content').value = stripHtmlToCleanText(step.content);
+        document.getElementById('note').value = stripHtmlToCleanText(step.note);
+
+        const videoVal = step.video_url || (Array.isArray(step.video_urls) ? (step.video_urls[0] || '') : (step.video_urls || ''));
+        modalVideoInput.value = videoVal;
+        renderVideoEmbed(videoVal, modalVideoPreview);
+
+        document.getElementById('download_url').value = step.download_url || '';
+        document.getElementById('is_active').checked = step.is_active === true || step.is_active === 1;
+
+        imageContainer.replaceChildren();
         if (step.image_urls) {
-            let urls = [];
-            if (typeof step.image_urls === 'string') {
-                urls = step.image_urls.includes(',') ? step.image_urls.split(',').map(s => s.trim()) : [step.image_urls.trim()];
-            } else if (Array.isArray(step.image_urls)) {
-                urls = step.image_urls;
-            }
-            
+            const urls = Array.isArray(step.image_urls)
+                ? step.image_urls
+                : String(step.image_urls).split(',').map(s => s.trim());
             urls.forEach(url => {
                 if (url) addImageInput(url);
             });
         }
-        
-        // Nếu không có ảnh nào thì hiện mặc định 1 ô trống
-        if (imageContainer.children.length === 0) {
-            addImageInput();
-        }
+        if (imageContainer.children.length === 0) addImageInput();
 
         modal.style.display = 'flex';
     }
 
     function closeModal() {
+        clearFilePreviews();
+        renderVideoEmbed('', modalVideoPreview);
         modal.style.display = 'none';
     }
 
     function toggleEditSubStep(subId) {
         const viewMode = document.getElementById('sub-step-view-' + subId);
         const editMode = document.getElementById('sub-step-edit-' + subId);
-        
+        if (!viewMode || !editMode) return;
+
         if (viewMode.style.display === 'none') {
             viewMode.style.display = 'flex';
             editMode.style.display = 'none';
         } else {
+            const contentField = editMode.querySelector('[name="content"]');
+            const noteField = editMode.querySelector('[name="note"]');
+            if (contentField) contentField.value = stripHtmlToCleanText(contentField.value);
+            if (noteField) noteField.value = stripHtmlToCleanText(noteField.value);
             viewMode.style.display = 'none';
             editMode.style.display = 'flex';
         }
     }
 
-    // Đóng modal khi click ra vùng tối bên ngoài
-    window.onclick = function(event) {
-        if (event.target === modal) {
-            closeModal();
-        }
-    }
+    window.addEventListener('click', (event) => {
+        if (event.target === modal) closeModal();
+    });
+    window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && modal && modal.style.display === 'flex') closeModal();
+    });
 
-    // 🚀 TÍCH HỢP KÉO THẢ SẮP XẾP THỨ TỰ (SORTABLEJS)
-    document.addEventListener('DOMContentLoaded', function () {
+    document.addEventListener('DOMContentLoaded', () => {
+        // Nhúng tất cả video trên từng bước
+        document.querySelectorAll('.video-embed-slot').forEach(slot => {
+            renderVideoEmbed(slot.dataset.videoUrl || '', slot);
+        });
+
+        // Live preview video trong modal
+        if (modalVideoInput && modalVideoPreview) {
+            let vTimer = null;
+            modalVideoInput.addEventListener('input', () => {
+                clearTimeout(vTimer);
+                vTimer = setTimeout(() => renderVideoEmbed(modalVideoInput.value, modalVideoPreview), 250);
+            });
+            modalVideoInput.addEventListener('blur', () => {
+                modalVideoInput.value = modalVideoInput.value.trim();
+                renderVideoEmbed(modalVideoInput.value, modalVideoPreview);
+            });
+        }
+
+        // Chống double-submit cho mọi form thêm/sửa bước
+        document.querySelectorAll('#stepForm, .sub-step-add-form, form[id^="sub-step-edit-"]').forEach(f => {
+            f.addEventListener('submit', () => {
+                const btn = f.querySelector('button[type="submit"]');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = 'Đang lưu...';
+                }
+            });
+        });
+
+        // Kéo thả SortableJS (chỉ bật khi thực sự có tay cầm kéo thả)
         const container = document.getElementById('steps-container');
-        if (container) {
+        if (container && container.querySelector('.drag-handle') && typeof Sortable !== 'undefined') {
             Sortable.create(container, {
-                handle: '.drag-handle', // Class biểu tượng tay cầm kéo
+                handle: '.drag-handle',
                 animation: 150,
                 ghostClass: 'bg-blue-50',
-                onEnd: function (evt) {
-                    const itemEls = container.getElementsByClassName('step-card-item');
-                    const orderedIds = [];
-                    for (let i = 0; i < itemEls.length; i++) {
-                        orderedIds.push(parseInt(itemEls[i].getAttribute('data-id')));
-                    }
+                onEnd: function () {
+                    const orderedIds = Array.from(container.getElementsByClassName('step-card-item'))
+                        .map(el => parseInt(el.getAttribute('data-id'), 10))
+                        .filter(Number.isInteger);
 
-                    // Gửi danh sách ID mới về Backend để cập nhật vị trí
                     fetch('/admin/guide-step/reorder', {
                         method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                        },
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                         body: JSON.stringify({ ordered_ids: orderedIds })
                     })
-                    .then(response => response.json())
-                    .then(data => {
-                        if (data.success) {
-                            location.reload(); // Tải lại để cập nhật số thứ tự hiển thị
-                        } else {
-                            alert('Không thể lưu thứ tự mới!');
+                    .then(async response => {
+                        if (response.redirected && response.url.includes('/admin/login')) {
+                            window.location.href = response.url;
+                            return null;
                         }
+                        if (!response.ok) throw new Error('HTTP ' + response.status);
+                        return response.json();
                     })
-                    .catch(error => console.error('Lỗi sắp xếp:', error));
+                    .then(data => {
+                        if (!data) return;
+                        if (data.success) location.reload();
+                        else alert(data.detail || 'Không thể lưu thứ tự mới!');
+                    })
+                    .catch(err => {
+                        console.error('Lỗi sắp xếp:', err);
+                        alert('Có lỗi xảy ra khi lưu thứ tự bước.');
+                    });
                 }
             });
         }
+
+        updateScrollButton();
     });
-    // =========================================================
-    // XỬ LÝ NÚT CUỘN TRANG THÔNG MINH (TOP <-> BOTTOM)
-    // =========================================================
+
     const scrollBtn = document.getElementById('scrollToggleBtn');
     let isNearTop = true;
 
     function updateScrollButton() {
         if (!scrollBtn) return;
-        
-        // Kiểm tra xem vị trí cuộn hiện tại có nằm ở nửa trên trang hay không
         const scrollPosition = window.scrollY || document.documentElement.scrollTop;
         const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
-        
-        // Nếu cuộn qua 30% chiều dài trang thì chuyển sang chế độ "Lên đầu trang"
+        if (totalHeight < 200) {
+            scrollBtn.style.setProperty('display', 'none', 'important');
+            return;
+        }
+        scrollBtn.style.setProperty('display', 'flex', 'important');
         if (scrollPosition > totalHeight * 0.3) {
             isNearTop = false;
             scrollBtn.classList.add('is-bottom');
@@ -717,24 +917,12 @@
     }
 
     function handleScrollToggle() {
-        if (isNearTop) {
-            // Cuộn mượt xuống cuối trang
-            window.scrollTo({
-                top: document.documentElement.scrollHeight,
-                behavior: 'smooth'
-            });
-        } else {
-            // Cuộn mượt lên đầu trang
-            window.scrollTo({
-                top: 0,
-                behavior: 'smooth'
-            });
-        }
+        window.scrollTo({
+            top: isNearTop ? document.documentElement.scrollHeight : 0,
+            behavior: 'smooth'
+        });
     }
 
-    // Bắt sự kiện cuộn chuột để tự động đổi icon mũi tên
     window.addEventListener('scroll', updateScrollButton);
-    // Kiểm tra trạng thái ngay khi tải trang
-    document.addEventListener('DOMContentLoaded', updateScrollButton);
 </script>
 {% endblock %}

@@ -102,7 +102,7 @@
 /* =========================
    VARIABLES & CONTAINER
 ========================= */
-:root {
+.admin-dashboard-container {
     --card-bg: #ffffff;
     --border-color: #e2e8f0;
     --text-primary: #0f172a;
@@ -332,7 +332,7 @@
 
 </div>
 <!-- HTML Block -->
-<div class="stats-card-container">
+<div class="stats-card-container" id="online-stats-section">
     <!-- Card 1: Tổng người truy cập -->
     <div class="stat-card">
         <div class="stat-info">
@@ -363,7 +363,73 @@
         </div>
     </div>
 </div>
+<script>
+    (function () {
+        const statsSection = document.getElementById('online-stats-section');
+        const totalEl = document.getElementById('total-online');
+        const accountsEl = document.getElementById('accounts-online');
+        if (!statsSection || !totalEl || !accountsEl) return;
 
+        let pollTimer = null;
+        let isFetching = false;
+
+        function stopPolling() {
+            if (pollTimer !== null) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+            }
+        }
+
+        async function refreshOnlineStats() {
+            if (document.hidden || isFetching) return;
+            isFetching = true;
+            try {
+                const res = await fetch('/api/admin/online-stats', {
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store'
+                });
+
+                if (res.status === 401 || res.status === 403 || res.redirected) {
+                    statsSection.style.display = 'none';
+                    stopPolling();
+                    return;
+                }
+
+                if (res.ok) {
+                    const data = await res.json();
+                    if (typeof data.total_online === 'number') {
+                        totalEl.textContent = data.total_online;
+                    }
+                    if (typeof data.accounts_online === 'number') {
+                        accountsEl.textContent = data.accounts_online;
+                    }
+                }
+            } catch (e) {
+                console.error("Lỗi cập nhật online stats:", e);
+            } finally {
+                isFetching = false;
+            }
+        }
+
+        function startPolling() {
+            if (pollTimer === null) {
+                pollTimer = setInterval(refreshOnlineStats, 10000);
+            }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                stopPolling();
+            } else {
+                refreshOnlineStats();
+                startPolling();
+            }
+        });
+
+        refreshOnlineStats();
+        startPolling();
+    })();
+</script>
 {% else %}
 
 <!-- KHỐI HIỂN THỊ KHI CHƯA ĐĂNG NHẬP -->
@@ -382,24 +448,4 @@
 
 {% endif %}
 
-
-<script>
-    async function refreshOnlineStats() {
-        try {
-            const res = await fetch('/api/admin/online-stats');
-            if (res.ok) {
-                const data = await res.json();
-                document.getElementById('total-online').textContent = data.total_online;
-                document.getElementById('accounts-online').textContent = data.accounts_online;
-            }
-        } catch (e) {
-            console.error("Lỗi cập nhật online stats:", e);
-        }
-    }
-
-    // Tự động gọi API mỗi 10 giây
-    setInterval(refreshOnlineStats, 10000);
-    // Gọi ngay khi tải trang
-    refreshOnlineStats();
-</script>
 {% endblock %}

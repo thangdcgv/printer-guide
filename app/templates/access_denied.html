@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card text-center my-5 p-4 mx-auto shadow-sm" style="max-width: 460px; border-radius: 16px; border: 1px solid #fecaca; background: #ffffff;">
+    <div class="card-body">
+        <div style="font-size: 3rem; line-height: 1;" class="mb-3">⛔</div>
+        <h3 class="fw-bold text-dark mb-2" style="font-size: 1.3rem;">Không có quyền truy cập</h3>
+        <p class="text-muted mb-4" style="font-size: 0.9rem; line-height: 1.5;">
+            {{ message or "Tài khoản hoặc phòng ban của bạn chưa được cấp quyền truy cập trang này." }}
+        </p>
+        <div class="d-flex gap-2 justify-content-center flex-wrap">
+            <a href="/admin" class="btn btn-primary fw-semibold px-3" style="border-radius: 10px;">← Về trang quản trị</a>
+            <a href="/" class="btn btn-outline-secondary fw-semibold px-3" style="border-radius: 10px;">Trang chủ</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đăng nhập Hệ thống - Máy In Đại Thành</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -106,6 +106,10 @@
             box-sizing: border-box;
             outline: none;
             transition: all 0.2s;
+        }
+
+        .form-input--password {
+            padding-right: 56px;
         }
 
         .form-input.is-invalid {
@@ -310,17 +314,17 @@
 
     <form id="loginForm" method="POST" action="/admin/login" novalidate>
         <div class="form-group">
-            <label class="form-label" for="username">Tên đăng nhập hoặc Email</label>
-            <input type="text" id="username" name="username" class="form-input" value="{{ username or '' }}" placeholder="Ví dụ: thangnv hoặc email..." required autofocus autocomplete="username">
-            <div class="field-error" id="username-error">Vui lòng nhập tên đăng nhập hoặc email.</div>
-            <div class="helper-text">Có thể nhập tên viết tắt (vd: thangnv) hoặc email đầy đủ.</div>
+            <label class="form-label" for="username">Số điện thoại, tên đăng nhập hoặc Email</label>
+            <input type="text" id="username" name="username" class="form-input" value="{{ username or '' }}" placeholder="Ví dụ: 0931xxxxxx, thangnv hoặc email..." required autofocus autocomplete="username" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false">
+            <div class="field-error" id="username-error">Vui lòng nhập số điện thoại, tên đăng nhập hoặc email.</div>
+            <div class="helper-text">Hỗ trợ đăng nhập bằng số điện thoại (0xxxxxxxxx / +84...), username hoặc email.</div>
         </div>
-        
+
         <div class="form-group">
             <label class="form-label" for="password">Mật khẩu</label>
             <div class="input-wrapper">
-                <input type="password" id="password" name="password" class="form-input" placeholder="••••••••" required autocomplete="current-password">
-                <button type="button" class="toggle-password" id="btnTogglePassword">Hiện</button>
+                <input type="password" id="password" name="password" class="form-input form-input--password" placeholder="••••••••" required autocomplete="current-password">
+                <button type="button" class="toggle-password" id="btnTogglePassword" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button>
             </div>
             <div class="field-error" id="password-error">Vui lòng nhập mật khẩu.</div>
         </div>
@@ -349,6 +353,8 @@
             const isPassword = passwordInput.type === "password";
             passwordInput.type = isPassword ? "text" : "password";
             this.textContent = isPassword ? "Ẩn" : "Hiện";
+            this.setAttribute("aria-pressed", String(isPassword));
+            this.setAttribute("aria-label", isPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu");
         });
 
         // 2. Clear thông báo lỗi khi nhập lại
@@ -387,6 +393,14 @@
 
             btnSubmit.disabled = true;
             btnSubmit.textContent = "Đang xử lý...";
+        });
+
+        // Khôi phục trạng thái nút nếu trình duyệt quay lại từ bfcache
+        window.addEventListener("pageshow", function (event) {
+            if (event.persisted) {
+                btnSubmit.disabled = false;
+                btnSubmit.textContent = "Đăng nhập";
+            }
         });
     });
 </script>

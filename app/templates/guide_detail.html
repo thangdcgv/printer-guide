@@ -264,6 +264,217 @@
     border-radius: 4px;
     font-weight: 600;
 }
+/* =====================================================
+   TRÌNH PHÁT VIDEO NHÚNG GỌN NHẸ (LITE FACADE)
+===================================================== */
+.guide-video-section {
+    margin-top: 16px;
+    margin-bottom: 12px;
+    padding: 12px;
+    background: #f8fafc;
+    border: 1px solid var(--guide-border);
+    border-radius: 10px;
+}
+
+.guide-video-heading {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--guide-text-main);
+    margin: 0 0 10px 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.step-video-section {
+    margin: 12px 0;
+    padding: 10px;
+    background: #f8fafc;
+    border: 1px solid var(--guide-border);
+    border-radius: 10px;
+}
+
+.step-video-label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--guide-text-main);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.inline-video-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.video-embed-card {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+}
+
+.video-embed-card.is-inline {
+    max-width: 580px;
+    margin: 0;
+}
+
+.video-embed-card.is-short {
+    max-width: 340px;
+}
+
+.video-frame-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #0f172a;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+}
+
+.video-embed-card.is-short .video-frame-box {
+    aspect-ratio: 9 / 16;
+}
+
+.video-frame-box iframe,
+.video-frame-box video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+    background: #000000;
+}
+
+.video-facade-btn {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    overflow: hidden;
+    color: #ffffff;
+}
+
+.video-facade-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(15, 23, 42, 0.68) 0%, rgba(15, 23, 42, 0.12) 45%, rgba(15, 23, 42, 0.12) 100%);
+    z-index: 1;
+    pointer-events: none;
+}
+
+.video-facade-btn:focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: -3px;
+}
+
+.video-facade-thumb {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+    transition: transform 0.25s ease;
+}
+
+.video-facade-btn:hover .video-facade-thumb {
+    transform: scale(1.03);
+}
+
+.video-play-circle {
+    position: relative;
+    z-index: 2;
+    width: 64px;
+    height: 46px;
+    border-radius: 12px;
+    background: rgba(227, 6, 19, 0.92);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.video-play-circle.is-drive,
+.video-play-circle.is-vimeo {
+    background: rgba(37, 99, 235, 0.92);
+}
+
+.video-facade-btn:hover .video-play-circle {
+    transform: scale(1.08);
+    background: #e30613;
+}
+
+.video-facade-btn:hover .video-play-circle.is-drive,
+.video-facade-btn:hover .video-play-circle.is-vimeo {
+    background: #1d4ed8;
+}
+
+.video-facade-badge {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    z-index: 2;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.78);
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    pointer-events: none;
+}
+
+.video-facade-btn.is-fallback .video-facade-fallback-text {
+    position: relative;
+    z-index: 2;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #f1f5f9;
+    padding: 0 16px;
+    text-align: center;
+}
+
+.video-meta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 0.74rem;
+    color: #64748b;
+}
+
+.video-open-link {
+    color: #2563eb;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.video-open-link:hover {
+    text-decoration: underline;
+}
+
+.print-only-video-link {
+    display: none;
+}
 
 /* =====================================================
    TỐI ƯU ĐẶC BIỆT CHO MÀN HÌNH ĐIỆN THOẠI (< 600px)
@@ -311,6 +522,20 @@
     .sub-step-box {
         padding: 8px 6px;
     }
+
+    .guide-video-section,
+    .step-video-section {
+        padding: 8px;
+    }
+
+    .video-play-circle {
+        width: 54px;
+        height: 38px;
+    }
+
+    .video-embed-card.is-short {
+        max-width: 280px;
+    }
 }
 
 /* =====================================================
@@ -336,8 +561,17 @@
     /* Ẩn thanh điều hướng của base.html, widget hỗ trợ và các nút web */
     nav, header, footer, .navbar, .no-print,
     .guide-back-link, .step-action-buttons, .related-section,
-    iframe, .ratio {
+    .guide-video-section, .step-video-section, .inline-video-list, .video-embed-card,
+    iframe, video, .ratio {
         display: none !important;
+    }
+
+    .print-only-video-link {
+        display: block !important;
+        font-size: 0.74rem;
+        color: #334155;
+        margin: 6px 0;
+        word-break: break-all;
     }
 
     .print-only-header {
@@ -396,28 +630,29 @@
 <div class="guide-detail-wrapper">
     <!-- Nút quay lại trang kết quả tìm kiếm / trang trước -->
     <div class="no-print">
-        <a href="javascript:history.back()" class="guide-back-link">
-            ← Quay lại kết quả tìm kiếm
+        <a href="/" class="guide-back-link" onclick="if (document.referrer && document.referrer.startsWith(window.location.origin)) { event.preventDefault(); history.back(); }">
+            ← Quay lại trang trước
         </a>
     </div>
 
-    {# LOGIC BẢO MẬT: Chặn khách xem bài Ẩn hoặc bài Nội bộ #}
+    {# LOGIC BẢO MẬT: Giao diện đồng bộ với kiểm tra phía backend #}
     {% set is_admin_user = user and user.is_admin %}
-    {% set is_unauthorized = (not is_admin_user) and (guide.is_admin_only or (guide.is_active is defined and not guide.is_active)) %}
+    {% set is_owner = user and guide and guide.created_by is not none and user.id is not none and (guide.created_by|string == user.id|string) %}
+    {% set can_view_internal = perms.view_internal if perms is defined else is_admin_user %}
+    {% set can_edit_steps = perms.edit_steps if perms is defined else (is_admin_user or is_owner) %}
+    {% set is_restricted_guide = guide and (guide.is_admin_only or (guide.is_active is defined and not guide.is_active)) %}
+    {% set is_unauthorized = (not guide) or (is_restricted_guide and not (can_view_internal or is_owner)) %}
 
     <!-- KHỐI KIỂM TRA QUYỀN TRUY CẬP -->
     {% if access_denied or is_unauthorized %}
-        <!-- 🔒 HIỂN THỊ THÔNG BÁO CHẶN TRUY CẬP CHO KHÁCH -->
         <div class="access-denied-card">
-            <div class="access-denied-icon">
-                🔒
-            </div>
+            <div class="access-denied-icon">🔒</div>
             <h2 class="access-denied-title">Tài liệu Nội bộ / Giới hạn truy cập</h2>
             <p class="access-denied-desc">
-                Tài liệu <strong>"{{ guide.title }}"</strong> dành riêng cho kỹ thuật viên nội bộ hoặc đang tạm ẩn. Vui lòng đăng nhập tài khoản Quản trị để xem chi tiết.
+                Tài liệu này dành riêng cho nhân sự kỹ thuật nội bộ hoặc đang tạm ẩn. Vui lòng đăng nhập tài khoản có quyền để xem chi tiết.
             </p>
             <div>
-                <a href="/login?next=/guide/{{ guide.id }}" class="btn-login-now">
+                <a href="/admin/login{% if guide and guide.id %}?next={{ ('/guide/' ~ guide.id)|urlencode }}{% endif %}" class="btn-login-now">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>
                     Đăng nhập Quản trị
                 </a>
@@ -431,7 +666,7 @@
             <!-- Header chỉ hiện khi in ra giấy / PDF -->
             <div class="print-only-header">
                 <strong>CÔNG TY TNHH MÁY IN ĐẠI THÀNH — HƯỚNG DẪN KỸ THUẬT</strong>
-                <span id="printGuideUrl"></span>
+                <span id="printGuideUrl" data-guide-id="{{ guide.id if guide is defined and guide and guide.id is defined else '' }}"></span>
             </div>
 
             <div class="d-flex justify-content-between align-items-start gap-2 mb-2 flex-wrap">
@@ -464,31 +699,35 @@
                             <i class="fa-solid fa-share-nodes"></i> Chia sẻ
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="shareMenuBtn" style="font-size: 0.85rem;">
-                            <!-- 1. Mở thẳng App trên điện thoại (Zalo/FB/Messenger/Telegram...) -->
                             <li>
-                                <a class="dropdown-item d-flex align-items-center gap-2 py-2 fw-semibold text-primary" href="javascript:void(0)" onclick="shareNativeApp('{{ guide.id }}', '{{ guide.title|e }}')">
+                                <a class="dropdown-item d-flex align-items-center gap-2 py-2 fw-semibold text-primary"
+                                   href="#" data-guide-id="{{ guide.id }}" data-guide-title="{{ guide.title }}"
+                                   onclick="event.preventDefault(); shareNativeApp(this.dataset.guideId, this.dataset.guideTitle)">
                                     <i class="fa-solid fa-arrow-up-right-from-square"></i>
                                     <span>Chia sẻ qua...</span>
                                 </a>
                             </li>
                             <li><hr class="dropdown-divider"></li>
-                            <!-- 2. Chia sẻ Zalo -->
                             <li>
-                                <a class="dropdown-item d-flex align-items-center gap-2 py-2" href="javascript:void(0)" onclick="shareToZaloApp('{{ guide.id }}')">
+                                <a class="dropdown-item d-flex align-items-center gap-2 py-2"
+                                   href="#" data-guide-id="{{ guide.id }}"
+                                   onclick="event.preventDefault(); shareToZaloApp(this.dataset.guideId)">
                                     <i class="fa-solid fa-comment text-info fs-6"></i>
                                     <span>Zalo</span>
                                 </a>
                             </li>
-                            <!-- 3. Chia sẻ Facebook -->
                             <li>
-                                <a class="dropdown-item d-flex align-items-center gap-2 py-2" href="javascript:void(0)" onclick="shareToFacebookApp('{{ guide.id }}')">
+                                <a class="dropdown-item d-flex align-items-center gap-2 py-2"
+                                   href="#" data-guide-id="{{ guide.id }}"
+                                   onclick="event.preventDefault(); shareToFacebookApp(this.dataset.guideId)">
                                     <i class="fa-brands fa-facebook text-primary fs-6"></i>
                                     <span>Facebook</span>
                                 </a>
                             </li>
-                            <!-- 4. Sao chép liên kết -->
                             <li>
-                                <a class="dropdown-item d-flex align-items-center gap-2 py-2" href="javascript:void(0)" onclick="copyPublicLink('{{ guide.id }}')">
+                                <a class="dropdown-item d-flex align-items-center gap-2 py-2"
+                                   href="#" data-guide-id="{{ guide.id }}"
+                                   onclick="event.preventDefault(); copyPublicLink(this.dataset.guideId)">
                                     <i class="fa-solid fa-link text-secondary"></i>
                                     <span>Sao chép liên kết</span>
                                 </a>
@@ -496,7 +735,7 @@
                         </ul>
                     </div>
 
-                    {% if is_admin_user %}
+                    {% if is_admin_user or is_owner or can_edit_steps %}
                     <div class="d-flex align-items-center gap-2">
                         {% if guide.is_admin_only %}
                             <span class="badge-admin">🔒 Bài Nội bộ</span>
@@ -504,9 +743,11 @@
                         {% if guide.is_active is defined and not guide.is_active %}
                             <span class="badge-admin">👁️ Đang Ẩn</span>
                         {% endif %}
+                        {% if can_edit_steps %}
                         <a href="/admin/guide-step?guide_id={{ guide.id }}" class="btn btn-sm btn-dark d-inline-flex align-items-center gap-1" style="font-size: 0.775rem;">
                             ⚙️ Sửa các bước
                         </a>
+                        {% endif %}
                     </div>
                     {% endif %}
                 </div>
@@ -526,10 +767,12 @@
                 </svg>
                 <span style="color: #64748b;">Tác giả:</span> 
                 <strong style="color: #475569;">
-                    {% if guide.quan_tri_vien %}
-                        {{ guide.quan_tri_vien.ho_ten or guide.quan_tri_vien.username }}
+                    {% if guide.quan_tri_vien and guide.quan_tri_vien.ho_ten %}
+                        {{ guide.quan_tri_vien.ho_ten }}
+                    {% elif is_admin_user and guide.quan_tri_vien and guide.quan_tri_vien.username %}
+                        {{ guide.quan_tri_vien.username }}
                     {% else %}
-                        Hệ thống / Admin
+                        Kỹ thuật Đại Thành
                     {% endif %}
                 </strong>
             </div>
@@ -539,8 +782,8 @@
             {% set clean_banner_url = guide.image_url.strip().strip('\'"[]') %}
             {% if clean_banner_url.startswith(('http://', 'https://')) %}
             <div class="guide-main-banner">
-                <a href="{{ clean_banner_url }}" target="_blank" title="Bấm vào ảnh để xem kích thước lớn">
-                    <img src="{{ clean_banner_url }}" alt="Ảnh minh họa {{ guide.title }}">
+                <a href="{{ clean_banner_url }}" target="_blank" rel="noopener noreferrer" title="Bấm vào ảnh để xem kích thước lớn">
+                    <img src="{{ clean_banner_url }}" alt="Ảnh minh họa {{ guide.title }}" decoding="async">
                 </a>
                 <div class="no-print" style="font-size: 0.7rem; color: #64748b; margin-top: 6px; font-style: italic;">
                     🔍 Bấm vào ảnh để xem kích thước lớn hơn
@@ -551,33 +794,26 @@
 
             <!-- 🎥 VIDEO HƯỚNG DẪN TỔNG QUAN -->
             {% if guide.video_url %}
-            <div class="mt-4 mb-3 p-3 bg-light rounded-3 border no-print">
-                <h6 class="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
-                    🎥 Video Hướng Dẫn Tổng Quan
+            {% set vurl = guide.video_url.strip() %}
+            {% if vurl.startswith(('http://', 'https://')) %}
+            <div class="guide-video-section no-print">
+                <h6 class="guide-video-heading">
+                    🎥 Video hướng dẫn tổng quan
                 </h6>
-                
-                {% if 'youtube.com' in guide.video_url or 'youtu.be' in guide.video_url %}
-                    <!-- Embed YouTube Video chuẩn tỉ lệ 16:9 (Xử lý cắt tham số tracking ?si=...) -->
-                    {% set yt_raw = guide.video_url.split('v=')[1].split('&')[0] if 'v=' in guide.video_url else guide.video_url.split('/')[-1] %}
-                    {% set yt_id = yt_raw.split('?')[0] %}
-                    <div class="ratio ratio-16x9 rounded overflow-hidden shadow-sm">
-                        <iframe src="https://www.youtube.com/embed/{{ yt_id }}?rel=0&enablejsapi=1" 
-                                title="YouTube video player" 
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" 
-                                allowfullscreen>
-                        </iframe>
-                    </div>
-                {% else %}
-                    <!-- Link mở Video ngoài -->
-                    <div class="d-flex align-items-center gap-3 flex-wrap">
-                        <a href="{{ guide.video_url }}" target="_blank" rel="noopener noreferrer" 
-                           class="btn btn-primary btn-sm d-inline-flex align-items-center gap-2">
-                            ▶️ Xem Video Hướng Dẫn
-                        </a>
-                        <span class="text-muted small text-break">{{ guide.video_url }}</span>
-                    </div>
-                {% endif %}
+                <div class="js-video-embed"
+                     data-video-url="{{ vurl }}"
+                     data-video-title="Video tổng quan: {{ guide.title }}"
+                     data-video-scope="overview">
+                    <a href="{{ vurl }}" target="_blank" rel="noopener noreferrer"
+                       class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-2">
+                        ▶️ Xem video hướng dẫn
+                    </a>
+                </div>
             </div>
+            <div class="print-only-video-link">
+                🎥 <strong>Video hướng dẫn:</strong> {{ vurl }}
+            </div>
+            {% endif %}
             {% endif %}
         </div>
 
@@ -621,8 +857,8 @@
                                 {% if clean_url and clean_url != 'https://...' and clean_url.startswith(('http://', 'https://')) %}
                                 <div style="width: 100%; max-width: 700px; text-align: center;">
                                     <div class="step-image-container m-0">
-                                        <a href="{{ clean_url }}" target="_blank" title="Bấm vào ảnh để xem kích thước lớn" style="display: block;">
-                                            <img src="{{ clean_url }}" alt="Ảnh bước {{ step.step_number }}" class="img-fluid rounded" style="width: 100%; height: auto; border: 1px solid #e2e8f0; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                                        <a href="{{ clean_url }}" target="_blank" rel="noopener noreferrer" title="Bấm vào ảnh để xem kích thước lớn" style="display: block;">
+                                            <img src="{{ clean_url }}" alt="Ảnh bước {{ step.step_number }}" class="img-fluid rounded" loading="lazy" decoding="async" style="width: 100%; height: auto; border: 1px solid #e2e8f0; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
                                         </a>
                                     </div>
                                 </div>
@@ -635,20 +871,34 @@
                     </div>
                     {% endif %}
 
-                    <!-- Nhóm nút hành động dành cho khách -->
-                    <div class="step-action-buttons no-print">
-                        {% if step.video_url %}
-                        <a href="{{ step.video_url }}" target="_blank" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
-                            🎬 Xem Video hướng dẫn
-                        </a>
-                        {% endif %}
+                    <!-- Video hướng dẫn của bước (phát trực tiếp tại chỗ) -->
+                    {% if step.video_url and step.video_url.strip().startswith(('http://', 'https://')) %}
+                    {% set step_vurl = step.video_url.strip() %}
+                    <div class="step-video-section no-print">
+                        <div class="step-video-label">🎬 Video minh họa bước #{{ step.step_number }}</div>
+                        <div class="js-video-embed"
+                             data-video-url="{{ step_vurl }}"
+                             data-video-title="Bước {{ step.step_number }}: {{ step.title }}"
+                             data-video-scope="step">
+                            <a href="{{ step_vurl }}" target="_blank" rel="noopener noreferrer"
+                               class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1">
+                                🎬 Xem video hướng dẫn
+                            </a>
+                        </div>
+                    </div>
+                    <div class="print-only-video-link">
+                        🎬 <strong>Video bước #{{ step.step_number }}:</strong> {{ step_vurl }}
+                    </div>
+                    {% endif %}
 
-                        {% if step.download_url and step.download_url != 'https://...' %}
-                        <a href="{{ step.download_url }}" target="_blank" class="btn btn-sm btn-success text-white text-decoration-none d-inline-flex align-items-center gap-1">
+                    <!-- Nhóm nút hành động dành cho khách -->
+                    {% if step.download_url and step.download_url != 'https://...' and step.download_url.strip().startswith(('http://', 'https://')) %}
+                    <div class="step-action-buttons no-print">
+                        <a href="{{ step.download_url.strip() }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success text-white text-decoration-none d-inline-flex align-items-center gap-1">
                             📥 Tải xuống bộ cài / File
                         </a>
-                        {% endif %}
                     </div>
+                    {% endif %}
 
                     <!-- CÁC BƯỚC CON CHI TIẾT (SUB-STEPS) -->
                     {% if step.sub_steps %}
@@ -679,8 +929,8 @@
                                             {% set clean_sub_url = sub_img.strip().strip('\'"[]') if sub_img is string else sub_img %}
                                             {% if clean_sub_url and clean_sub_url != 'https://...' and clean_sub_url.startswith(('http://', 'https://')) %}
                                             <div class="mt-2 text-center bg-white p-2 rounded border shadow-sm" style="display: inline-block; max-width: 100%;">
-                                                <a href="{{ clean_sub_url }}" target="_blank" title="Bấm vào ảnh để xem kích thước lớn">
-                                                    <img src="{{ clean_sub_url }}" alt="Minh họa ý {{ sub.sub_order }}" class="img-fluid rounded" style="max-height: 240px; width: auto; object-fit: contain; display: block; margin: 0 auto;">
+                                                <a href="{{ clean_sub_url }}" target="_blank" rel="noopener noreferrer" title="Bấm vào ảnh để xem kích thước lớn">
+                                                    <img src="{{ clean_sub_url }}" alt="Minh họa ý {{ sub.sub_order }}" class="img-fluid rounded" loading="lazy" decoding="async" style="max-height: 240px; width: auto; object-fit: contain; display: block; margin: 0 auto;">
                                                 </a>
                                                 <span class="no-print" style="font-size: 0.675rem; color: #64748b; margin-top: 4px; display: block; font-style: italic;">
                                                     🔍 Bấm để phóng to
@@ -756,9 +1006,9 @@
                     <div class="col-md-4 col-sm-6">
                         <a href="/guide/{{ item.id }}" class="card h-100 text-decoration-none border shadow-sm rounded-3 overflow-hidden guide-card">
                             
-                            {% if item.image_url %}
+                            {% if item.image_url and item.image_url.strip().startswith(('http://', 'https://')) %}
                             <div class="ratio ratio-16x9 bg-light border-bottom">
-                                <img src="{{ item.image_url }}" alt="{{ item.title }}" class="object-fit-cover" loading="lazy">
+                                <img src="{{ item.image_url.strip() }}" alt="{{ item.title }}" class="object-fit-cover" loading="lazy" decoding="async">
                             </div>
                             {% endif %}
 
@@ -890,21 +1140,367 @@ function copyPublicLink(guideId) {
     });
 }
 
-// 5. IN TÀI LIỆU HƯỚNG DẪN STEP-BY-STEP
-function printGuideArticle() {
+function populatePrintHeaderUrl() {
     const urlSpan = document.getElementById('printGuideUrl');
-    if (urlSpan) {
-        urlSpan.textContent = getPublicGuideUrl('{{ guide.id }}');
+    const guideId = urlSpan ? urlSpan.dataset.guideId : '';
+    if (urlSpan && guideId) {
+        urlSpan.textContent = getPublicGuideUrl(guideId);
     }
+}
+
+function printGuideArticle() {
+    populatePrintHeaderUrl();
     window.print();
 }
 
+window.addEventListener('beforeprint', populatePrintHeaderUrl);
+
+const YT_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
+const VIMEO_ID_REGEX = /^\d{6,12}$/;
+const DRIVE_ID_REGEX = /^[A-Za-z0-9_-]{15,}$/;
+const DRIVE_PATH_REGEX = /\/file\/d\/([A-Za-z0-9_-]{15,})/;
+const DIRECT_VIDEO_REGEX = /\.(mp4|webm|ogg|m4v|mov)$/i;
+
+let activeVideoReset = null;
+
+function parseVideoStartSeconds(urlObj) {
+    let raw = (urlObj.searchParams.get('start') || urlObj.searchParams.get('t') || '').trim();
+    if (!raw && urlObj.hash) {
+        const cleanHash = urlObj.hash.replace(/^#/, '').replace(/^\?/, '');
+        const hashParams = new URLSearchParams(cleanHash);
+        raw = (hashParams.get('t') || hashParams.get('start') || '').trim();
+    }
+    if (!raw) return 0;
+
+    let sec = 0;
+    if (/^\d+$/.test(raw)) {
+        sec = parseInt(raw, 10);
+    } else {
+        const m = raw.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i);
+        if (m && (m[1] || m[2] || m[3])) {
+            sec = (parseInt(m[1] || '0', 10) * 3600)
+                + (parseInt(m[2] || '0', 10) * 60)
+                + parseInt(m[3] || '0', 10);
+        }
+    }
+    return Number.isFinite(sec) && sec > 0 && sec < 86400 ? sec : 0;
+}
+
+function formatVideoTimestamp(sec) {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+function extractVideoSource(rawUrl, allowDrive = true) {
+    if (!rawUrl || typeof rawUrl !== 'string') return null;
+    let urlObj;
+    try {
+        urlObj = new URL(rawUrl.trim());
+    } catch {
+        return null;
+    }
+    if (urlObj.protocol !== 'http:' && urlObj.protocol !== 'https:') return null;
+
+    const host = urlObj.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+    const segments = urlObj.pathname.split('/').filter(Boolean);
+
+    // 1. YouTube (watch, youtu.be, shorts, live, embed, youtube-nocookie)
+    if (host === 'youtu.be' || host === 'youtube.com' || host === 'youtube-nocookie.com') {
+        let ytId = '';
+        let isShort = false;
+        if (host === 'youtu.be') {
+            ytId = segments[0] || '';
+        } else if (urlObj.searchParams.get('v') && (segments.length === 0 || segments[0] === 'watch')) {
+            ytId = urlObj.searchParams.get('v') || '';
+        } else if (segments.length >= 2 && ['embed', 'shorts', 'live', 'v'].includes(segments[0])) {
+            ytId = segments[1];
+            isShort = segments[0] === 'shorts';
+        }
+        if (!YT_ID_REGEX.test(ytId)) return null;
+
+        const startSeconds = parseVideoStartSeconds(urlObj);
+        const params = new URLSearchParams({
+            autoplay: '1',
+            rel: '0',
+            playsinline: '1',
+        });
+        if (startSeconds > 0) params.set('start', String(startSeconds));
+
+        return {
+            provider: 'youtube',
+            id: ytId,
+            dedupeKey: `yt:${ytId}`,
+            isShort,
+            startSeconds,
+            providerLabel: isShort ? 'YouTube Shorts' : 'YouTube',
+            openLabel: 'Mở trên YouTube ↗',
+            originalUrl: urlObj.href,
+            thumbUrl: `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`,
+            embedUrl: `https://www.youtube-nocookie.com/embed/${ytId}?${params.toString()}`,
+        };
+    }
+
+    // 2. Vimeo
+    if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+        let vimeoId = '';
+        if (host === 'player.vimeo.com' && segments[0] === 'video' && segments[1]) {
+            vimeoId = segments[1];
+        } else if (segments.length > 0 && VIMEO_ID_REGEX.test(segments[segments.length - 1])) {
+            vimeoId = segments[segments.length - 1];
+        }
+        if (VIMEO_ID_REGEX.test(vimeoId)) {
+            return {
+                provider: 'vimeo',
+                id: vimeoId,
+                dedupeKey: `vimeo:${vimeoId}`,
+                isShort: false,
+                startSeconds: 0,
+                providerLabel: 'Vimeo',
+                openLabel: 'Mở trên Vimeo ↗',
+                originalUrl: urlObj.href,
+                thumbUrl: '',
+                embedUrl: `https://player.vimeo.com/video/${vimeoId}?autoplay=1&dnt=1`,
+            };
+        }
+    }
+
+    // 3. Google Drive (chỉ dùng cho trường video_url rõ ràng)
+    if (allowDrive && host === 'drive.google.com') {
+        const match = urlObj.pathname.match(DRIVE_PATH_REGEX);
+        let driveId = match ? match[1] : '';
+        if (!driveId && (urlObj.pathname === '/open' || urlObj.pathname === '/uc')) {
+            const candidate = urlObj.searchParams.get('id') || '';
+            if (DRIVE_ID_REGEX.test(candidate)) driveId = candidate;
+        }
+        if (driveId) {
+            return {
+                provider: 'drive',
+                id: driveId,
+                dedupeKey: `drive:${driveId}`,
+                isShort: false,
+                startSeconds: 0,
+                providerLabel: 'Google Drive Video',
+                openLabel: 'Mở trên Google Drive ↗',
+                originalUrl: urlObj.href,
+                thumbUrl: '',
+                embedUrl: `https://drive.google.com/file/d/${driveId}/preview`,
+            };
+        }
+    }
+
+    // 4. File video trực tiếp (.mp4, .webm, .ogg, .m4v, .mov)
+    if (DIRECT_VIDEO_REGEX.test(urlObj.pathname)) {
+        return {
+            provider: 'direct',
+            id: urlObj.href,
+            dedupeKey: `direct:${urlObj.href}`,
+            isShort: false,
+            startSeconds: 0,
+            providerLabel: 'Video trực tiếp',
+            openLabel: 'Tải / mở video gốc ↗',
+            originalUrl: urlObj.href,
+            thumbUrl: '',
+            embedUrl: urlObj.href,
+        };
+    }
+
+    return null;
+}
+
+function createPlayIconSvg() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', '26');
+    svg.setAttribute('height', '26');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', '#ffffff');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M8 5v14l11-7z');
+    svg.appendChild(path);
+    return svg;
+}
+
+function createVideoCardElement(info, title, isInline = false) {
+    const card = document.createElement('div');
+    card.className = 'video-embed-card no-print';
+    if (isInline) card.classList.add('is-inline');
+    if (info.isShort) card.classList.add('is-short');
+
+    const frameBox = document.createElement('div');
+    frameBox.className = 'video-frame-box';
+
+    if (info.provider === 'direct') {
+        const videoEl = document.createElement('video');
+        videoEl.controls = true;
+        videoEl.playsInline = true;
+        videoEl.preload = 'metadata';
+        videoEl.src = info.embedUrl;
+
+        const pauseThis = () => videoEl.pause();
+        videoEl.addEventListener('play', () => {
+            if (activeVideoReset && activeVideoReset !== pauseThis) activeVideoReset();
+            activeVideoReset = pauseThis;
+        });
+        frameBox.appendChild(videoEl);
+    } else {
+        const buildFacade = () => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'video-facade-btn';
+            btn.setAttribute('aria-label', `Phát video: ${title || info.providerLabel}`);
+
+            if (info.thumbUrl) {
+                const img = document.createElement('img');
+                img.className = 'video-facade-thumb';
+                img.src = info.thumbUrl;
+                img.alt = title || 'Xem trước video hướng dẫn';
+                img.loading = 'lazy';
+                img.decoding = 'async';
+                img.addEventListener('error', () => {
+                    img.remove();
+                    btn.classList.add('is-fallback');
+                    const fbText = document.createElement('span');
+                    fbText.className = 'video-facade-fallback-text';
+                    fbText.textContent = `Bấm để phát ${info.providerLabel}`;
+                    btn.appendChild(fbText);
+                });
+                btn.appendChild(img);
+            } else {
+                btn.classList.add('is-fallback');
+            }
+
+            const playCircle = document.createElement('span');
+            playCircle.className = `video-play-circle is-${info.provider}`;
+            playCircle.appendChild(createPlayIconSvg());
+            btn.appendChild(playCircle);
+
+            if (!info.thumbUrl) {
+                const fbText = document.createElement('span');
+                fbText.className = 'video-facade-fallback-text';
+                fbText.textContent = `Bấm để phát ${info.providerLabel}`;
+                btn.appendChild(fbText);
+            }
+
+            const badge = document.createElement('span');
+            badge.className = 'video-facade-badge';
+            badge.textContent = info.startSeconds > 0
+                ? `${info.providerLabel} • Từ ${formatVideoTimestamp(info.startSeconds)}`
+                : `${info.providerLabel} • Bấm để xem tại đây`;
+            btn.appendChild(badge);
+
+            const resetToFacade = () => {
+                frameBox.replaceChildren(buildFacade());
+                if (activeVideoReset === resetToFacade) activeVideoReset = null;
+            };
+
+            btn.addEventListener('click', () => {
+                if (activeVideoReset && activeVideoReset !== resetToFacade) activeVideoReset();
+
+                const iframe = document.createElement('iframe');
+                iframe.src = info.embedUrl;
+                iframe.title = title || info.providerLabel;
+                iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+                iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen';
+                iframe.allowFullscreen = true;
+
+                frameBox.replaceChildren(iframe);
+                activeVideoReset = resetToFacade;
+            });
+
+            return btn;
+        };
+
+        frameBox.appendChild(buildFacade());
+    }
+
+    card.appendChild(frameBox);
+
+    const metaBar = document.createElement('div');
+    metaBar.className = 'video-meta-bar';
+
+    const hint = document.createElement('span');
+    hint.textContent = info.provider === 'direct'
+        ? 'Phát trực tiếp trên trang'
+        : 'Xem trực tiếp không cần rời trang';
+
+    const openLink = document.createElement('a');
+    openLink.className = 'video-open-link';
+    openLink.href = info.originalUrl;
+    openLink.target = '_blank';
+    openLink.rel = 'noopener noreferrer';
+    openLink.textContent = info.openLabel;
+
+    metaBar.appendChild(hint);
+    metaBar.appendChild(openLink);
+    card.appendChild(metaBar);
+
+    return card;
+}
+
+function initInlineVideos() {
+    // 1. Nâng cấp các khung video rõ ràng (overview guide.video_url & step.video_url)
+    document.querySelectorAll('.js-video-embed[data-video-url]').forEach((slot) => {
+        const info = extractVideoSource(slot.dataset.videoUrl, true);
+        if (!info) return;
+        slot.dataset.videoKey = info.dedupeKey;
+        const card = createVideoCardElement(info, slot.dataset.videoTitle || '', false);
+        slot.replaceChildren(card);
+    });
+
+    // 2. Tự động gắn khung phát gọn nhẹ cho link YouTube / video trực tiếp trong nội dung bước & ý nhỏ
+    document.querySelectorAll('.step-item-card').forEach((stepCard) => {
+        const renderedKeys = new Set();
+        stepCard.querySelectorAll('.js-video-embed[data-video-key]').forEach((slot) => {
+            renderedKeys.add(slot.dataset.videoKey);
+        });
+
+        const appendLinksInContainer = (scanRoot, appendTarget, labelPrefix) => {
+            if (!scanRoot || !appendTarget) return;
+            const foundCards = [];
+            scanRoot.querySelectorAll('a[href]').forEach((anchor) => {
+                if (anchor.closest('.js-video-embed, .video-embed-card, .step-action-buttons, .step-image-container, .guide-main-banner')) return;
+                if (anchor.querySelector('img')) return;
+                const info = extractVideoSource(anchor.href, false);
+                if (!info || renderedKeys.has(info.dedupeKey)) return;
+
+                renderedKeys.add(info.dedupeKey);
+                foundCards.push(createVideoCardElement(info, labelPrefix, true));
+            });
+
+            if (foundCards.length > 0) {
+                const listWrap = document.createElement('div');
+                listWrap.className = 'inline-video-list no-print';
+                foundCards.forEach((c) => listWrap.appendChild(c));
+                appendTarget.appendChild(listWrap);
+            }
+        };
+
+        const stepContent = stepCard.querySelector('.step-item-content');
+        appendLinksInContainer(stepContent, stepContent, 'Video hướng dẫn trong bước');
+
+        stepCard.querySelectorAll('.sub-step-box').forEach((subBox) => {
+            const target = subBox.querySelector('.flex-grow-1') || subBox;
+            appendLinksInContainer(subBox, target, 'Video hướng dẫn trong ý nhỏ');
+        });
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    initInlineVideos();
+
     // Lắng nghe sự kiện thay đổi chế độ toàn màn hình
     const handleFullscreenChange = () => {
-        if (document.fullscreenElement || document.webkitFullscreenElement) {
-            // Khi mở Fullscreen: Khóa góc quay màn hình sang ngang (Landscape)
-            if (screen.orientation && screen.orientation.lock) {
+        const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        if (fsEl) {
+            const isShort = Boolean(
+                (fsEl.closest && fsEl.closest('.video-embed-card.is-short'))
+                || (fsEl.classList && fsEl.classList.contains('is-short'))
+            );
+            // Chỉ khóa xoay ngang cho video ngang (16:9), bỏ qua YouTube Shorts dọc (9:16)
+            if (!isShort && screen.orientation && screen.orientation.lock) {
                 screen.orientation.lock('landscape').catch(err => {
                     console.log('Thiết bị không hỗ trợ tự động khóa xoay màn hình:', err);
                 });

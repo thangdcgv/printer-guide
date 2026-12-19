@@ -223,16 +223,25 @@ textarea.modern-control {
                             🖼️ Ảnh minh họa / Dòng máy (Image)
                         </label>
 
+                        <!-- XEM TRƯỚC ẢNH TRỰC TIẾP -->
+                        <div id="imagePreviewBox" class="mb-2 p-2 rounded align-items-center gap-2" style="display: none; background: #f8fafc; border: 1px solid #e2e8f0; max-width: 360px;">
+                            <img id="imagePreviewImg" src="" alt="Xem trước ảnh" loading="lazy" style="height: 64px; width: 64px; object-fit: contain; border-radius: 6px; background: #fff; padding: 2px; border: 1px solid #cbd5e1;">
+                            <div class="small text-truncate" style="color: #475569; font-size: 0.78rem;">
+                                <span id="imagePreviewLabel" class="fw-semibold d-block text-dark">Ảnh xem trước</span>
+                                <a id="imagePreviewLink" href="#" target="_blank" rel="noopener noreferrer" class="text-primary text-decoration-none" style="font-size: 0.72rem; display: none;">Mở ảnh gốc ↗</a>
+                            </div>
+                        </div>
+
                         <!-- TẢI FILE ẢNH MỚI TỪ MÁY TÍNH -->
                         <div class="mb-2">
                             <label for="image_file" class="form-label small text-secondary mb-1">
                                 📁 Chọn file ảnh từ máy tính (Hệ thống tự động nén WebP):
                             </label>
-                            <input type="file" 
-                                name="image_file" 
-                                id="image_file" 
-                                class="form-control modern-input" 
-                                accept="image/*">
+                            <input type="file"
+                                name="image_file"
+                                id="image_file"
+                                class="form-control modern-control"
+                                accept="image/png,image/jpeg,image/webp,image/gif">
                         </div>
 
                         <!-- HOẶC NHẬP LINK ẢNH TRỰC TIẾP -->
@@ -243,41 +252,30 @@ textarea.modern-control {
                             <input type="url"
                                 name="image_url"
                                 id="image_url"
-                                class="form-control modern-input"
-                                placeholder="https://example.com/anh-may-in-epson.jpg">
+                                class="form-control modern-control"
+                                placeholder="https://example.com/anh-may-in-epson.jpg"
+                                value="{{ guide.image_url if (guide is defined and guide and guide.image_url) else '' }}">
                         </div>
 
                         <div style="font-size: 0.75rem; color: #64748b; margin-top: 6px; font-style: italic;">
                             📌 Ưu tiên chọn file tải lên từ máy tính để ảnh được tối ưu dung lượng và tự động lưu vào hệ thống.
                         </div>
                     </div>
-                    <!-- 🎥 5. BỔ SUNG: ĐƯỜNG DẪN VIDEO HƯỚNG DẪN TỔNG QUAN -->
+                    <!-- 🎥 ĐƯỜNG DẪN VIDEO HƯỚNG DẪN TỔNG QUAN -->
                     <div class="mb-3">
-                        <label for="video_url" class="form-label form-label-custom">
+                        <label for="video_url" class="form-label">
                             🎥 Đường dẫn Video hướng dẫn tổng quan (Video URL)
                         </label>
                         <input type="url"
                             name="video_url"
                             id="video_url"
-                            class="form-control modern-input"
-                            placeholder="https://www.youtube.com/watch?v=..."
-                            value="{{ guide.video_url if (guide is defined and guide) else '' }}">
+                            class="form-control modern-control"
+                            placeholder="https://www.youtube.com/watch?v=... hoặc https://youtu.be/..."
+                            value="{{ guide.video_url if (guide is defined and guide and guide.video_url) else '' }}">
                         <div style="font-size: 0.75rem; color: #64748b; margin-top: 4px; font-style: italic;">
-                            📌 Dán liên kết video YouTube hoặc đường dẫn mp4 trực tiếp để kỹ thuật viên xem nhanh trước khi thực hiện.
+                            📌 Dán link YouTube (thường, Shorts, youtu.be, Live) hoặc file .mp4 — video sẽ phát trực tiếp ngay bên dưới.
                         </div>
-
-                        <!-- XEM TRƯỚC VIDEO ĐÃ CÓ -->
-                        {% if guide is defined and guide and guide.video_url %}
-                        <div class="mt-2 p-2 rounded d-flex align-items-center gap-2" style="background: #f8fafc; border: 1px solid #e2e8f0; max-width: 320px;">
-                            <div class="d-flex align-items-center justify-content-center" style="height: 48px; width: 48px; border-radius: 6px; background: #eff6ff; border: 1px solid #bfdbfe; font-size: 1.25rem;">
-                                🎬
-                            </div>
-                            <div class="small text-truncate" style="color: #475569; font-size: 0.75rem;">
-                                <span class="fw-semibold d-block">Video đang sử dụng</span>
-                                <a href="{{ guide.video_url }}" target="_blank" class="text-primary text-decoration-none" style="font-size: 0.72rem;">Mở xem video ↗</a>
-                            </div>
-                        </div>
-                        {% endif %}
+                        <div id="videoPreviewContainer" class="mt-2" style="display: none; max-width: 560px;"></div>
                     </div>
 
                     <!-- AUTO-TAG NOTICE -->
@@ -291,9 +289,11 @@ textarea.modern-control {
                     <!-- ROW: SORT ORDER & STATUS -->
                     <div class="row g-3 mb-4 align-items-center">
                         <div class="col-md-6">
-                            <label class="form-label">Thứ tự hiển thị</label>
+                            <label for="sort_order" class="form-label">Thứ tự hiển thị</label>
                             <input type="number"
+                                   id="sort_order"
                                    name="sort_order"
+                                   min="0"
                                    value="1"
                                    class="form-control modern-control">
                         </div>
@@ -302,10 +302,11 @@ textarea.modern-control {
                             <div class="form-check form-switch pt-2">
                                 <input class="form-check-input"
                                        type="checkbox"
+                                       id="is_active"
                                        name="is_active"
                                        value="true"
                                        checked>
-                                <label class="form-check-label ms-2" style="font-size: 0.85rem; font-weight: 500;">
+                                <label for="is_active" class="form-check-label ms-2" style="font-size: 0.85rem; font-weight: 500; cursor: pointer;">
                                     Hiển thị công khai
                                 </label>
                             </div>
@@ -329,5 +330,190 @@ textarea.modern-control {
 
     </div>
 </div>
+<script>
+(() => {
+    const YT_HOSTS = new Set([
+        'youtube.com', 'www.youtube.com', 'm.youtube.com',
+        'youtu.be', 'youtube-nocookie.com', 'www.youtube-nocookie.com'
+    ]);
+    const YT_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
+    const DIRECT_VIDEO_RE = /\.(mp4|webm|ogg)(\?|#|$)/i;
+    let activeObjectUrl = null;
 
+    function parseSafeHttpUrl(raw) {
+        if (!raw) return null;
+        try {
+            const u = new URL(raw.trim());
+            return (u.protocol === 'https:' || u.protocol === 'http:') ? u : null;
+        } catch {
+            return null;
+        }
+    }
+
+    function parseYouTubeStartSeconds(tParam) {
+        if (!tParam) return 0;
+        if (/^\d+$/.test(tParam)) return parseInt(tParam, 10);
+        const m = tParam.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i);
+        if (!m) return 0;
+        return (parseInt(m[1] || 0, 10) * 3600) + (parseInt(m[2] || 0, 10) * 60) + parseInt(m[3] || 0, 10);
+    }
+
+    function getYouTubeEmbedUrl(urlObj) {
+        if (!urlObj || !YT_HOSTS.has(urlObj.hostname.toLowerCase())) return null;
+        let id = '';
+        const parts = urlObj.pathname.split('/').filter(Boolean);
+        if (urlObj.hostname.toLowerCase() === 'youtu.be') {
+            id = parts[0] || '';
+        } else if (urlObj.searchParams.get('v')) {
+            id = urlObj.searchParams.get('v');
+        } else if (['embed', 'shorts', 'live'].includes(parts[0])) {
+            id = parts[1] || '';
+        }
+        if (!YT_ID_RE.test(id)) return null;
+        const start = parseYouTubeStartSeconds(urlObj.searchParams.get('t') || urlObj.searchParams.get('start'));
+        return `https://www.youtube.com/embed/${encodeURIComponent(id)}?rel=0${start > 0 ? `&start=${start}` : ''}`;
+    }
+
+    function renderVideoPreview(rawUrl, container) {
+        if (!container) return;
+        container.replaceChildren();
+        const urlObj = parseSafeHttpUrl(rawUrl);
+        if (!urlObj) {
+            container.style.display = 'none';
+            return;
+        }
+        container.style.display = 'block';
+
+        const ytEmbed = getYouTubeEmbedUrl(urlObj);
+        if (ytEmbed) {
+            const wrap = document.createElement('div');
+            wrap.className = 'ratio ratio-16x9 rounded overflow-hidden border shadow-sm';
+            const iframe = document.createElement('iframe');
+            iframe.src = ytEmbed;
+            iframe.title = 'Xem trước video YouTube';
+            iframe.loading = 'lazy';
+            iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+            iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
+            iframe.setAttribute('allowfullscreen', '');
+            wrap.appendChild(iframe);
+            container.appendChild(wrap);
+            return;
+        }
+
+        if (DIRECT_VIDEO_RE.test(urlObj.pathname)) {
+            const video = document.createElement('video');
+            video.src = urlObj.href;
+            video.controls = true;
+            video.preload = 'metadata';
+            video.className = 'w-100 rounded border shadow-sm';
+            video.style.maxHeight = '320px';
+            container.appendChild(video);
+            return;
+        }
+
+        const box = document.createElement('div');
+        box.className = 'p-2 rounded d-flex align-items-center justify-content-between gap-2';
+        box.style.cssText = 'background:#f8fafc;border:1px solid #e2e8f0;font-size:0.8rem;';
+        const span = document.createElement('span');
+        span.className = 'text-muted text-truncate';
+        span.textContent = 'Liên kết video ngoài (không hỗ trợ nhúng trực tiếp): ' + urlObj.href;
+        const link = document.createElement('a');
+        link.href = urlObj.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.className = 'btn btn-sm btn-outline-primary flex-shrink-0';
+        link.textContent = 'Mở ↗';
+        box.append(span, link);
+        container.appendChild(box);
+    }
+
+    function updateImagePreview() {
+        const box = document.getElementById('imagePreviewBox');
+        const img = document.getElementById('imagePreviewImg');
+        const label = document.getElementById('imagePreviewLabel');
+        const link = document.getElementById('imagePreviewLink');
+        const fileInput = document.getElementById('image_file');
+        const urlInput = document.getElementById('image_url');
+        if (!box || !img) return;
+
+        if (activeObjectUrl) {
+            URL.revokeObjectURL(activeObjectUrl);
+            activeObjectUrl = null;
+        }
+
+        const file = fileInput && fileInput.files && fileInput.files[0];
+        if (file) {
+            if (file.size > 10 * 1024 * 1024) {
+                alert('Ảnh vượt quá 10MB, vui lòng chọn ảnh nhẹ hơn.');
+                fileInput.value = '';
+            } else {
+                activeObjectUrl = URL.createObjectURL(file);
+                img.src = activeObjectUrl;
+                if (label) label.textContent = `Ảnh mới chọn: ${file.name}`;
+                if (link) link.style.display = 'none';
+                box.style.display = 'flex';
+                return;
+            }
+        }
+
+        const rawUrl = (urlInput && urlInput.value.trim()) || (urlInput && urlInput.dataset.originalUrl) || '';
+        const safeUrl = parseSafeHttpUrl(rawUrl);
+        if (safeUrl) {
+            img.src = safeUrl.href;
+            if (label) label.textContent = urlInput.value.trim() ? 'Ảnh từ đường dẫn URL' : 'Ảnh đang sử dụng';
+            if (link) {
+                link.href = safeUrl.href;
+                link.style.display = 'inline';
+            }
+            box.style.display = 'flex';
+        } else {
+            box.style.display = 'none';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const videoInput = document.getElementById('video_url');
+        const videoContainer = document.getElementById('videoPreviewContainer');
+        let debounceTimer = null;
+        if (videoInput && videoContainer) {
+            renderVideoPreview(videoInput.value, videoContainer);
+            videoInput.addEventListener('input', () => {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => renderVideoPreview(videoInput.value, videoContainer), 250);
+            });
+            videoInput.addEventListener('blur', () => {
+                videoInput.value = videoInput.value.trim();
+                renderVideoPreview(videoInput.value, videoContainer);
+            });
+        }
+
+        const imageFile = document.getElementById('image_file');
+        const imageUrl = document.getElementById('image_url');
+        if (imageFile) imageFile.addEventListener('change', updateImagePreview);
+        if (imageUrl) imageUrl.addEventListener('input', updateImagePreview);
+        updateImagePreview();
+
+        const form = document.querySelector('.guide-form-ui form, .modern-ui form');
+        if (form) {
+            form.addEventListener('submit', (e) => {
+                const titleInput = form.querySelector('input[name="title"]');
+                if (titleInput) {
+                    titleInput.value = titleInput.value.trim();
+                    if (!titleInput.value) {
+                        e.preventDefault();
+                        titleInput.focus();
+                        alert('Vui lòng nhập tiêu đề hợp lệ.');
+                        return;
+                    }
+                }
+                const submitBtn = form.querySelector('button[type="submit"]');
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = 'Đang lưu...';
+                }
+            });
+        }
+    });
+})();
+</script>
 {% endblock %}

@@ -2,7 +2,7 @@
 
 {% block content %}
 <style>
-:root {
+.dashboard-scope {
     --primary: #2563eb;
     --primary-hover: #1d4ed8;
     --bg: #f8fafc;
@@ -10,26 +10,19 @@
     --text: #1e293b;
     --text-secondary: #64748b;
     --border: #e2e8f0;
-}
-
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-}
-
-body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
-    background: var(--bg);
     color: var(--text);
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
     padding: clamp(10px, 2vw, 24px);
     line-height: 1.5;
 }
 
-.container {
-    width: 100%;
-    max-width: 1280px;
-    margin: auto;
+.dashboard-scope *,
+.dashboard-scope *::before,
+.dashboard-scope *::after {
+    box-sizing: border-box;
 }
 
 /* NAVBAR */
@@ -236,20 +229,22 @@ td { padding: 12px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middl
 .empty-state { text-align: center; padding: 24px 16px; color: #64748b; font-size: 0.86rem; }
 </style>
 
-<div class="container">
+<div class="dashboard-scope">
     
     <!-- Navbar Header -->
     <div class="navbar">
-        <a href="/admin/guide" class="brand">
-            📊 Quản Lý & Thống Kê Hướng Dẫn Máy In
+        <a href="{{ '/' if is_public_view else '/admin/guide' }}" class="brand">
+            📊 {% if is_public_view %}Thống Kê Thư Viện Hướng Dẫn Máy In{% else %}Quản Lý & Thống Kê Hướng Dẫn Máy In{% endif %}
         </a>
+        {% if not is_public_view %}
         <div class="nav-actions">
             <a href="/admin/guide/create" class="btn btn-primary">➕ Thêm Hướng Dẫn Mới</a>
         </div>
+        {% endif %}
     </div>
 
-    <!-- Khối 4 Thẻ Tổng Quan -->
-    <div class="stats-grid">
+    <!-- Khối Thẻ Tổng Quan -->
+    <div class="stats-grid{% if is_public_view %} stats-grid--public{% endif %}">
         <div class="stat-card">
             <div class="stat-title">📁 Tổng số bài hướng dẫn</div>
             <div class="stat-value">{{ total_guides or 0 }}</div>
@@ -273,6 +268,7 @@ td { padding: 12px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middl
                 <div class="stat-subtext">Chưa có dữ liệu</div>
             {% endif %}
         </div>
+        {% if not is_public_view %}
         <div class="stat-card">
             <div class="stat-title">💬 Phản hồi chưa đọc</div>
             <div class="stat-value text-danger" id="stat-unread-count">{{ unread_feedbacks_count or 0 }}</div>
@@ -281,6 +277,7 @@ td { padding: 12px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middl
                 <span class="pulse-badge" id="stat-pulse-badge">Mới</span>
             {% endif %}
         </div>
+        {% endif %}
     </div>
 
     <!-- Bố cục xếp chồng dọc -->
@@ -380,27 +377,35 @@ td { padding: 12px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middl
                                                         {% else %}
                                                             <span>📄</span>
                                                         {% endif %}
-                                                        <a href="/admin/guide/edit/{{ guide.id }}" title="Sửa bài viết ID {{ guide.id }}">
-                                                            {{ guide.title }}
-                                                        </a>
-                                                        {% if not guide.is_active %}
-                                                            <span class="badge badge-gray" style="font-size:0.68rem;">Ẩn</span>
+                                                        {% if is_public_view %}
+                                                            <a href="/guide/{{ guide.id }}" title="Xem bài hướng dẫn">
+                                                                {{ guide.title }}
+                                                            </a>
+                                                        {% else %}
+                                                            <a href="/admin/guide/edit/{{ guide.id }}" title="Sửa bài viết ID {{ guide.id }}">
+                                                                {{ guide.title }}
+                                                            </a>
+                                                            {% if not guide.is_active %}
+                                                                <span class="badge badge-gray" style="font-size:0.68rem;">Ẩn</span>
+                                                            {% endif %}
                                                         {% endif %}
                                                     </div>
-                                                    
+
                                                     <!-- Khối hiển thị Tác giả & Ngày tạo -->
                                                     <div style="display: flex; align-items: center; gap: 12px; font-size: 0.75rem; color: #64748b; white-space: nowrap;">
+                                                        {% if not is_public_view %}
                                                         <span style="font-weight: 500; color: #475569;">
                                                             ✍️ {{ guide.author_name or 'Chưa rõ' }}
                                                         </span>
+                                                        {% endif %}
 
                                                         {% if guide.created_at %}
                                                             <span style="color: #94a3b8;">
-                                                                📅 
+                                                                📅
                                                                 {% if guide.created_at.strftime is defined %}
                                                                     {{ guide.created_at.strftime('%Y-%m-%d') }}
                                                                 {% else %}
-                                                                    {{ guide.created_at[:10] }}
+                                                                    {{ (guide.created_at | string)[:10] }}
                                                                 {% endif %}
                                                             </span>
                                                         {% endif %}
@@ -482,15 +487,20 @@ td { padding: 12px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middl
                                             {% endif %}
                                         </span>
                                         {% if fb.page_url %}
+                                        {% set safe_fb_url = (fb.page_url | string) | trim %}
+                                        {% if safe_fb_url.startswith('http://') or safe_fb_url.startswith('https://') or (safe_fb_url.startswith('/') and not safe_fb_url.startswith('//')) %}
                                         <span>
-                                            🔗 Trang: <a href="{{ fb.page_url }}" target="_blank" style="color: #3b82f6; text-decoration: underline;">{{ fb.page_url }}</a>
+                                            🔗 Trang: <a href="{{ safe_fb_url }}" target="_blank" rel="noopener noreferrer" style="color: #3b82f6; text-decoration: underline;">{{ safe_fb_url }}</a>
                                         </span>
+                                        {% else %}
+                                        <span>🔗 Trang: {{ safe_fb_url }}</span>
+                                        {% endif %}
                                         {% endif %}
                                     </div>
                                 </td>
                                 <td style="text-align: right;" id="feedback-action-{{ fb.id }}">
                                     {% if not fb.is_processed %}
-                                        <button onclick="markProcessed('{{ fb.id }}')" class="btn btn-outline btn-sm">Đánh dấu đã đọc</button>
+                                        <button type="button" data-feedback-id="{{ fb.id }}" onclick="markProcessed(this.dataset.feedbackId, this)" class="btn btn-outline btn-sm">Đánh dấu đã đọc</button>
                                     {% else %}
                                         <span class="badge badge-success">✓ Đã xử lý</span>
                                     {% endif %}
@@ -528,42 +538,46 @@ function toggleCategory(targetId, headerRow) {
     }
 }
 
-// Xử lý đánh dấu đã đọc feedback (AJAX)
-async function markProcessed(feedbackId) {
+async function markProcessed(feedbackId, buttonEl) {
     const actionCell = document.getElementById(`feedback-action-${feedbackId}`);
-    if (!actionCell) return;
+    if (!actionCell || (buttonEl && buttonEl.disabled)) return;
 
-    const originalContent = actionCell.innerHTML;
-    actionCell.innerHTML = `<span style="font-size: 0.8rem; color: #64748b;">Đang lưu...</span>`;
+    const originalLabel = buttonEl ? buttonEl.textContent : '';
+    if (buttonEl) {
+        buttonEl.disabled = true;
+        buttonEl.textContent = 'Đang lưu...';
+    }
 
     try {
-        const response = await fetch(`/admin/api/feedback/process/${feedbackId}`, {
+        const response = await fetch(`/admin/api/feedback/process/${encodeURIComponent(feedbackId)}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({})
+            headers: { 'Accept': 'application/json' }
         });
 
-        const result = await response.json();
+        if (response.redirected && response.url.includes('/admin/login')) {
+            window.location.href = response.url;
+            return;
+        }
+
+        const contentType = response.headers.get('content-type') || '';
+        const result = contentType.includes('application/json') ? await response.json() : {};
 
         if (response.ok && result.success) {
-            // 1. Đổi nút thành badge "Đã xử lý"
             actionCell.innerHTML = `<span class="badge badge-success">✓ Đã xử lý</span>`;
 
-            // 2. Giảm badge ở tiêu đề section phản hồi
             const badge = document.getElementById('unread-count-badge');
             if (badge) {
-                const currentCount = parseInt(badge.textContent) || 0;
-                if (currentCount > 1) {
-                    badge.textContent = `${currentCount - 1} chưa đọc`;
-                } else {
+                const currentCount = parseInt(badge.textContent, 10) || 0;
+                const nextCount = Math.max(0, currentCount - 1);
+                badge.textContent = `${nextCount} chưa đọc`;
+                if (nextCount === 0) {
                     badge.style.display = 'none';
                 }
             }
 
-            // 3. Đồng bộ số đếm trên Stat Card 4 ở trên cùng
             const statCardValue = document.getElementById('stat-unread-count');
             if (statCardValue) {
-                const newCount = Math.max(0, (parseInt(statCardValue.textContent) || 0) - 1);
+                const newCount = Math.max(0, (parseInt(statCardValue.textContent, 10) || 0) - 1);
                 statCardValue.textContent = newCount;
                 if (newCount === 0) {
                     const pulseBadge = document.getElementById('stat-pulse-badge');
@@ -571,13 +585,19 @@ async function markProcessed(feedbackId) {
                 }
             }
         } else {
-            alert(result.detail || 'Có lỗi xảy ra khi cập nhật trạng thái.');
-            actionCell.innerHTML = originalContent;
+            alert(result.detail || 'Có lỗi xảy ra hoặc bạn không có quyền cập nhật.');
+            if (buttonEl) {
+                buttonEl.disabled = false;
+                buttonEl.textContent = originalLabel;
+            }
         }
     } catch (error) {
         console.error('Lỗi khi gọi API markProcessed:', error);
         alert('Không thể kết nối đến máy chủ. Vui lòng thử lại.');
-        actionCell.innerHTML = originalContent;
+        if (buttonEl) {
+            buttonEl.disabled = false;
+            buttonEl.textContent = originalLabel;
+        }
     }
 }
 </script>
