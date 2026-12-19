@@ -66,15 +66,32 @@ def _safe_delete_image(url: str):
         logger.warning(f"Không thể xóa ảnh trên Storage ({url}): {e}")
 
 
-def _check_guide_permission(guide_id: int, user: dict, select_fields: str = "created_by") -> dict:
-    """Kiểm tra quyền chỉnh sửa các bước của bài viết theo RBAC + chính chủ."""
+def _check_guide_permission(
+    guide_id: int,
+    user: dict,
+    select_fields: str = "created_by",
+    action: str = "edit",
+) -> dict:
+    """Kiểm tra quyền chỉnh sửa/xóa các bước của bài viết theo RBAC + chính chủ."""
     res = supabase.table("guide").select(select_fields).eq("id", guide_id).limit(1).execute()
     if not res.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy bài viết.")
 
     guide_row = res.data[0]
-    if not can_modify_guide(guide_row.get("created_by"), user, action="edit"):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Bạn không có quyền chỉnh sửa bài viết này.")
+
+    # CHỐT BẢO MẬT: Không cho user thường xóa bước lớn/bước con của bài người khác
+    if action == "delete":
+        user_id = user.get("id") if isinstance(user, dict) else None
+        owner_id = guide_row.get("created_by")
+        is_owner = user_id is not None and owner_id is not None and str(owner_id) == str(user_id)
+        if not is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Bạn chỉ có quyền xóa bước trong bài viết do chính mình tạo.",
+            )
+
+    if not can_modify_guide(guide_row.get("created_by"), user, action=action):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Bạn không có quyền thao tác với bài viết này.")
     return guide_row
 
 
@@ -296,7 +313,14 @@ def list_guide_steps(
             "user": current_user,
             "guide": guide,
             "steps": steps,
-            "perms": {"edit_steps": True},
+            "perms": {
+                "edit_steps": True,
+                "delete_steps": bool(
+                    current_user.get("id") is not None
+                    and guide.get("created_by") is not None
+                    and str(guide.get("created_by")) == str(current_user.get("id"))
+                ),
+            },
         },
     )
 
@@ -571,7 +595,7 @@ def delete_guide_step(
     guide_id: int = Form(...),
     current_user: dict = Depends(_require_guide_edit),
 ):
-    _check_guide_permission(guide_id, current_user)
+    _check_guide_permission(guide_id, current_user, action="delete")
     old_step = _verify_step_belongs_to_guide(step_id, guide_id)
     step_images = _normalize_image_urls(old_step.get("image_urls"))
 
@@ -716,7 +740,7 @@ def delete_sub_step(
     guide_id: int = Form(...),
     current_user: dict = Depends(_require_guide_edit),
 ):
-    _check_guide_permission(guide_id, current_user)
+    _check_guide_permission(guide_id, current_user, action="delete")
     old_sub = _verify_sub_step_belongs_to_guide(sub_step_id, guide_id)
     image_url = old_sub.get("image_url")
 

@@ -168,6 +168,22 @@ def can_access(page_key: str, user: Optional[dict]) -> bool:
         return True
     return user_dept in allowed_depts
 
+def can_delete_guide(user: dict, guide: dict) -> bool:
+    """
+    Admin được xóa mọi bài.
+    User thường chỉ được xóa bài do chính mình tạo (created_by == user.id).
+    """
+    if not user or not guide:
+        return False
+    if user.get("is_admin"):
+        return True
+
+    user_id = user.get("id")
+    owner_id = guide.get("created_by")
+    if user_id is None or owner_id is None:
+        return False
+
+    return str(owner_id) == str(user_id)
 
 def can_modify_guide(
     guide_created_by: Optional[object],

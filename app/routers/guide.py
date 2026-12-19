@@ -109,6 +109,26 @@ def auto_generate_and_link_tags(guide_id: int, printer_model_id: Optional[int], 
         logger.error(f"❌ Lỗi khi đồng bộ tags cho guide #{guide_id}: {e}")
 
 
+def _is_guide_owner(guide_created_by, current_user: dict) -> bool:
+    """Kiểm tra người dùng hiện tại có phải tác giả tạo bài viết hay không."""
+    admin_id = _get_admin_id(current_user)
+    if admin_id is None or guide_created_by is None:
+        return False
+    return str(guide_created_by) == str(admin_id)
+
+
+def _can_delete_guide_record(guide_created_by, current_user: dict) -> bool:
+    """
+    Chỉ cho xóa khi:
+    - Là chính chủ bài viết (created_by == admin_id), VÀ
+    - Vượt qua can_modify_guide(..., action="delete") (tức vẫn nằm trong phòng ban/quyền được phép).
+    Không bypass cho Admin / Super Admin.
+    """
+    if not _is_guide_owner(guide_created_by, current_user):
+        return False
+    return bool(can_modify_guide(guide_created_by, current_user, action="delete"))
+
+
 def _check_guide_permission(guide_id: int, current_user: dict, action: str = "edit") -> dict:
     """Kiểm tra quyền chỉnh sửa/ghim/xóa bài viết theo RBAC + chính chủ."""
     res = supabase.table("guide").select("id, title, created_by").eq("id", guide_id).execute()
@@ -119,6 +139,15 @@ def _check_guide_permission(guide_id: int, current_user: dict, action: str = "ed
         )
 
     guide = res.data[0]
+
+    if action == "delete":
+        if not _can_delete_guide_record(guide.get("created_by"), current_user):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="⛔ Bạn chỉ có thể xóa bài viết do chính mình tạo và thuộc phạm vi được cấp quyền.",
+            )
+        return guide
+
     if can_modify_guide(guide.get("created_by"), current_user, action=action):
         return guide
 
@@ -283,6 +312,7 @@ def list_guides(
     except Exception as e:
         logger.warning(f"Không thể tải danh sách tác giả có bài viết: {e}")
 
+    is_admin_user = bool(current_user.get("is_admin")) if isinstance(current_user, dict) else False
     for g in guides:
         if not g.get("printer_model") and g.get("printer_model_id") is not None:
             pm_key = str(g["printer_model_id"])
@@ -297,6 +327,8 @@ def list_guides(
             admin_key = str(g["created_by"])
             if admin_key in admin_map:
                 g["quan_tri_vien"] = admin_map[admin_key]
+
+        g["can_delete"] = _can_delete_guide_record(g.get("created_by"), current_user)
 
     selected_pm_id = int(printer_model_id) if printer_model_id and printer_model_id.isdigit() else None
 
@@ -344,7 +376,10 @@ def toggle_pin_guide(
             raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
 
         current_pinned = res.data[0].get("is_pinned") or False
-        supabase.table("guide").update({"is_pinned": not current_pinned}).eq("id", guide_id).execute()
+        supabase.table("guide").update({
+            "is_pinned": not current_pinned,
+            "updated_by": _get_admin_id(current_user),
+        }).eq("id", guide_id).execute()
 
     except HTTPException:
         raise
@@ -505,7 +540,8 @@ async def edit_submit(
         "image_url": clean_image_url,
         "video_url": clean_video_url,
         "is_active": is_active in ["true", "on", "1"],
-        "sort_order": int(sort_order) if sort_order and sort_order.isdigit() else 1
+        "sort_order": int(sort_order) if sort_order and sort_order.isdigit() else 1,
+        "updated_by": _get_admin_id(current_user),
     }
 
     try:
