@@ -666,7 +666,9 @@
             <!-- Header chỉ hiện khi in ra giấy / PDF -->
             <div class="print-only-header">
                 <strong>CÔNG TY TNHH MÁY IN ĐẠI THÀNH — HƯỚNG DẪN KỸ THUẬT</strong>
-                <span id="printGuideUrl" data-guide-id="{{ guide.id if guide is defined and guide and guide.id is defined else '' }}"></span>
+                <span id="printGuideUrl"
+                      data-guide-id="{{ guide.id if guide is defined and guide and guide.id is defined else '' }}"
+                      data-guide-path="{{ canonical_path if canonical_path is defined and canonical_path else (guide_path(guide.id, guide.title) if (guide_path is defined and guide is defined and guide and guide.id is defined) else '') }}"></span>
             </div>
 
             <div class="d-flex justify-content-between align-items-start gap-2 mb-2 flex-wrap">
@@ -984,7 +986,7 @@
                         {{ next_guide.title }}
                     </h6>
                 </div>
-                <a href="/guide/{{ next_guide.id }}" class="btn btn-light btn-sm fw-bold rounded-2 text-primary px-3 shadow-sm flex-shrink-0">
+                <a href="{{ guide_path(next_guide.id, next_guide.title) if guide_path is defined else '/guide/' ~ next_guide.id }}" class="btn btn-light btn-sm fw-bold rounded-2 text-primary px-3 shadow-sm flex-shrink-0">
                     Xem tiếp ➔
                 </a>
             </div>
@@ -1004,7 +1006,7 @@
                 <div class="row g-3">
                     {% for item in related_guides %}
                     <div class="col-md-4 col-sm-6">
-                        <a href="/guide/{{ item.id }}" class="card h-100 text-decoration-none border shadow-sm rounded-3 overflow-hidden guide-card">
+                        <a href="{{ guide_path(item.id, item.title) if guide_path is defined else '/guide/' ~ item.id }}" class="card h-100 text-decoration-none border shadow-sm rounded-3 overflow-hidden guide-card">
                             
                             {% if item.image_url and item.image_url.strip().startswith(('http://', 'https://')) %}
                             <div class="ratio ratio-16x9 bg-light border-bottom">
@@ -1069,65 +1071,138 @@
     {% endif %}
 </div>
 <script>
-// Tạo URL công khai cho khách
+const SAFE_GUIDE_ID_RE = /^[1-9]\d{0,17}$/;
+const SAFE_GUIDE_SLUG_PATH_RE = /^\/guide\/([1-9]\d{0,17})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// Tạo URL công khai cho khách (ưu tiên URL chứa slug tiêu đề)
 function getPublicGuideUrl(guideId) {
-    return `${window.location.origin}/guide/${guideId}`;
+    const targetId = String(guideId == null ? '' : guideId).trim();
+    if (!SAFE_GUIDE_ID_RE.test(targetId)) {
+        return `${window.location.origin}/`;
+    }
+
+    const pickSlugPath = (candidate) => {
+        if (typeof candidate !== 'string') return null;
+        const match = candidate.trim().match(SAFE_GUIDE_SLUG_PATH_RE);
+        return match && match[1] === targetId ? match[0] : null;
+    };
+
+    // 1. Ưu tiên data-guide-path gắn trên #printGuideUrl
+    const metaEl = document.getElementById('printGuideUrl');
+    if (metaEl && metaEl.dataset.guideId === targetId) {
+        const pathFromData = pickSlugPath(metaEl.dataset.guidePath || '');
+        if (pathFromData) {
+            return `${window.location.origin}${pathFromData}`;
+        }
+    }
+
+    // 2. Dự phòng lấy trực tiếp từ thanh địa chỉ sau khi redirect 301 sang slug
+    const pathFromLocation = pickSlugPath(window.location.pathname || '');
+    if (pathFromLocation) {
+        return `${window.location.origin}${pathFromLocation}`;
+    }
+
+    // 3. Fallback cuối cùng về dạng ID nếu bài chưa có slug
+    return `${window.location.origin}/guide/${targetId}`;
 }
 
-// Kiểm tra thiết bị di động
+// Kiểm tra thiết bị di động (hỗ trợ cả iPadOS)
+function isAndroidDevice() {
+    return /Android/i.test(navigator.userAgent || '');
+}
+
 function isMobileDevice() {
-    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const ua = navigator.userAgent || '';
+    const isIpadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    return /Android|iPhone|iPad|iPod/i.test(ua) || isIpadOS;
 }
 
-// 1. MỞ BẢNG NATIVE SHARE CỦA HỆ ĐIỀU HÀNH (Kích hoạt thẳng App Zalo/FB/Messenger)
+// 1. MỞ BẢNG NATIVE SHARE CỦA HỆ ĐIỀU HÀNH (Ưu tiên mở thẳng App Zalo/FB/Messenger)
 async function shareNativeApp(guideId, title) {
     const shareUrl = getPublicGuideUrl(guideId);
-    
+    const shareTitle = (title || document.title || 'Hướng dẫn kỹ thuật máy in').trim();
+
     if (navigator.share) {
         try {
             await navigator.share({
-                title: title || 'Hướng dẫn kỹ thuật máy in',
-                text: 'Xem bài hướng dẫn kỹ thuật chi tiết:',
+                title: shareTitle,
+                text: shareTitle,
                 url: shareUrl
             });
+            return true;
         } catch (err) {
-            console.log('User cancelled or error:', err);
+            if (err && err.name === 'AbortError') return true;
         }
     } else {
-        // Nếu ở trên Máy tính (PC), gọi hàm copy link
         copyPublicLink(guideId);
+        return true;
     }
+    return false;
 }
 
-// 2. CHIA SẺ ZALO (Xử lý bật App trên điện thoại)
-function shareToZaloApp(guideId) {
+// 2. CHIA SẺ ZALO (Trên mobile ưu tiên Native Share để mở App Zalo)
+async function shareToZaloApp(guideId, title) {
     const shareUrl = encodeURIComponent(getPublicGuideUrl(guideId));
-    
-    if (isMobileDevice()) {
-        // Dùng Intent/Deep Link mở app Zalo trên Android & iOS
-        window.location.href = `https://zalo.me/s/share?url=${shareUrl}`;
-    } else {
-        // Trên PC mở popup web Zalo
-        window.open(`https://sp.zalo.me/share_inline?url=${shareUrl}`, '_blank', 'width=600,height=500');
+    const webShareUrl = `https://sp.zalo.me/share_inline?url=${shareUrl}`;
+
+    if (isMobileDevice() && navigator.share) {
+        const handled = await shareNativeApp(guideId, title);
+        if (handled) return;
+        window.location.href = webShareUrl;
+        return;
     }
+
+    window.open(webShareUrl, '_blank', 'noopener,noreferrer,width=600,height=500');
 }
 
-// 3. CHIA SẺ FACEBOOK (Mở App FB nếu có)
+// 3. CHIA SẺ FACEBOOK (Android dùng intent://, iOS dùng fb:// kèm hủy timer khi mở app)
 function shareToFacebookApp(guideId) {
     const shareUrl = encodeURIComponent(getPublicGuideUrl(guideId));
-    
+    const webShareUrl = `https://www.facebook.com/sharer/sharer.php?u=${shareUrl}`;
+
     if (isMobileDevice()) {
-        // Cố gắng mở app Facebook bằng Deep Link (fb://)
-        const fbAppUrl = `fb://facewebmodal/f?href=https://www.facebook.com/sharer/sharer.php?u=${shareUrl}`;
-        window.location.href = fbAppUrl;
-        
-        // Fallback sau 1.5 giây nếu không cài App FB thì mở trình duyệt
-        setTimeout(() => {
-            window.open(`https://www.facebook.com/sharer/sharer.php?u=${shareUrl}`, '_blank');
-        }, 1500);
-    } else {
-        window.open(`https://www.facebook.com/sharer/sharer.php?u=${shareUrl}`, '_blank', 'width=600,height=400');
+        const encodedWebShareUrl = encodeURIComponent(webShareUrl);
+
+        if (isAndroidDevice()) {
+            window.location.href =
+                `intent://facewebmodal/f?href=${encodedWebShareUrl}` +
+                `#Intent;scheme=fb;package=com.facebook.katana;` +
+                `S.browser_fallback_url=${encodedWebShareUrl};end`;
+            return;
+        }
+
+        let appOpened = false;
+        const cleanup = () => {
+            clearTimeout(fallbackTimer);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            window.removeEventListener('pagehide', onPageHide);
+        };
+        const onVisibilityChange = () => {
+            if (document.hidden) {
+                appOpened = true;
+                cleanup();
+            }
+        };
+        const onPageHide = () => {
+            appOpened = true;
+            cleanup();
+        };
+
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('pagehide', onPageHide);
+
+        const fallbackTimer = setTimeout(() => {
+            cleanup();
+            if (!appOpened && !document.hidden) {
+                window.location.href = webShareUrl;
+            }
+        }, 1200);
+
+        window.location.href = `fb://facewebmodal/f?href=${encodedWebShareUrl}`;
+        return;
     }
+
+    window.open(webShareUrl, '_blank', 'noopener,noreferrer,width=600,height=450');
 }
 
 // 4. COPY LINK
