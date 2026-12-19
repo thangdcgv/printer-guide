@@ -284,18 +284,24 @@
                             {% endif %}
                         </div>
 
-                        <!-- Các nút thao tác Sửa/Xóa Bước lớn (Chỉ Admin hoặc Tác giả) -->
-                        {% if user and (user.role == 'admin' or user.role == 'super admin' or user.role == 'system admin' or (guide.created_by and guide.created_by == user.id)) %}
+                        <!-- Các nút thao tác Sửa/Xóa Bước lớn -->
+                        {% set can_edit_step = (perms.edit_steps if perms is defined else false) or (user and (user.is_admin or (guide.created_by and guide.created_by|string == user.id|string))) %}
+                        {% set can_delete_step = (perms.delete_steps if perms is defined else false) %}
+                        {% if can_edit_step or can_delete_step %}
                         <div style="display: flex; gap: 6px; align-items: center; white-space: nowrap;">
+                            {% if can_edit_step %}
                             <button type="button" class="action-icon-btn" title="Sửa bước" data-step="{{ step | tojson | forceescape }}" onclick="openEditModal(this)" style="color: #2563eb;">
                                 <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" style="width: 16px; height: 16px;"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.862 4.487Zm0 0L19.5 7.125"/></svg>
                             </button>
+                            {% endif %}
+                            {% if can_delete_step %}
                             <form action="/admin/guide-step/{{ step.id }}/delete" method="POST" onsubmit="return confirm('Bạn có chắc chắn muốn xóa bước lớn này? (Toàn bộ bước con bên trong cũng sẽ bị xóa)');" style="display: inline; margin: 0;">
                                 <input type="hidden" name="guide_id" value="{{ guide.id }}">
                                 <button type="submit" class="action-icon-btn btn-delete" title="Xóa bước" style="color: #ef4444;">
                                     <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" style="width: 16px; height: 16px;"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
                                 </button>
                             </form>
+                            {% endif %}
                         </div>
                         {% endif %}
                     </div>
@@ -381,15 +387,18 @@
                                             {% endif %}
                                         </div>
 
-                                        <!-- Thao tác Sửa / Xóa ý nhỏ (Chỉ Admin hoặc Tác giả) -->
-                                        {% if user and (user.role == 'Admin' or user.role == 'System Admin' or user.role == 'super admin' or (guide.created_by and guide.created_by == user.id)) %}
+                                        <!-- Thao tác Sửa / Xóa ý nhỏ -->
+                                        {% if can_edit_step or can_delete_step %}
                                         <div style="display: flex; gap: 4px; align-items: center; white-space: nowrap;">
+                                            {% if can_edit_step %}
                                             <button type="button" onclick="toggleEditSubStep('{{ sub.id }}')" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #2563eb; cursor: pointer; font-size: 0.75rem; padding: 4px 8px; border-radius: 6px; font-weight: 600;" title="Sửa ý này">✏️ Sửa</button>
-                                            
+                                            {% endif %}
+                                            {% if can_delete_step %}
                                             <form action="/admin/sub-steps/{{ sub.id }}/delete" method="POST" style="margin: 0;" onsubmit="return confirm('Bạn có chắc chắn muốn xóa ý này?');">
                                                 <input type="hidden" name="guide_id" value="{{ guide.id }}">
                                                 <button type="submit" style="background: #fef2f2; border: 1px solid #fecaca; color: #ef4444; cursor: pointer; font-size: 0.75rem; padding: 4px 8px; border-radius: 6px; font-weight: 600;" title="Xóa ý này">✕ Xóa</button>
                                             </form>
+                                            {% endif %}
                                         </div>
                                         {% endif %}
                                     </div>
