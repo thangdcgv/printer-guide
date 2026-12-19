@@ -6,20 +6,18 @@ from app.services.storage_service import upload_image_to_supabase, delete_image_
 # ✅ FIX LỖI: Xóa trùng lặp 'status' trong FastAPI import
 from fastapi import APIRouter, Request, Form, status, HTTPException, Depends, UploadFile, File
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
-
-from app.routers.auth import require_login
+from app.config import templates
 from app.database import supabase
+from app.routers.auth import require_login
+from app.routers.permissions import can_modify_guide, require_permission
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/admin/guide",
     tags=["guide"],
-    dependencies=[Depends(require_login)]
+    dependencies=[Depends(require_login)],
 )
-
-templates = Jinja2Templates(directory="app/templates")
 
 UPLOAD_DIR = "app/static/images"
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
@@ -111,29 +109,22 @@ def auto_generate_and_link_tags(guide_id: int, printer_model_id: Optional[int], 
         logger.error(f"❌ Lỗi khi đồng bộ tags cho guide #{guide_id}: {e}")
 
 
-def _check_guide_permission(guide_id: int, current_user: dict) -> dict:
-    """Kiểm tra quyền phân quyền chỉnh sửa/xóa bài viết."""
+def _check_guide_permission(guide_id: int, current_user: dict, action: str = "edit") -> dict:
+    """Kiểm tra quyền chỉnh sửa/ghim/xóa bài viết theo RBAC + chính chủ."""
     res = supabase.table("guide").select("id, title, created_by").eq("id", guide_id).execute()
     if not res.data:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, 
-            detail="Bài viết không tồn tại trên hệ thống."
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Bài viết không tồn tại trên hệ thống.",
         )
-    
+
     guide = res.data[0]
-    user_role = str(current_user.get("role", "")).strip().lower()
-
-    # Chuẩn hóa kiểm tra Admin role
-    if user_role in ("admin", "super admin", "system admin"):
-        return guide
-
-    user_id = current_user.get("id")
-    if guide.get("created_by") is not None and guide.get("created_by") == user_id:
+    if can_modify_guide(guide.get("created_by"), current_user, action=action):
         return guide
 
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
-        detail="⛔ Bạn không có quyền chỉnh sửa hoặc xóa bài viết này!"
+        detail="⛔ Bạn không có quyền thao tác với bài viết này!",
     )
 
 
@@ -176,7 +167,7 @@ def list_guides(
     guide_status: Optional[str] = None,
     tag_id: Optional[str] = None,
     page: int = 1,
-    current_user: dict = Depends(require_login)
+    current_user: dict = Depends(require_permission("library_guide_view"))
 ):
     PER_PAGE = 10
     page = max(1, page)
@@ -344,8 +335,9 @@ def list_guides(
 @router.post("/toggle-pin/{guide_id}")
 def toggle_pin_guide(
     guide_id: int,
-    current_user: dict = Depends(require_login)
+    current_user: dict = Depends(require_permission("library_guide_edit"))
 ):
+    _check_guide_permission(guide_id, current_user, action="edit")
     try:
         res = supabase.table("guide").select("is_pinned").eq("id", guide_id).execute()
         if not res.data:
@@ -366,7 +358,7 @@ def toggle_pin_guide(
 @router.get("/create", response_class=HTMLResponse)
 def create_form(
     request: Request,
-    current_user: dict = Depends(require_login)
+    current_user: dict = Depends(require_permission("library_guide_create"))
 ):
     printers = (
         supabase
@@ -401,7 +393,7 @@ async def create_submit(
     video_url: Optional[str] = Form(None),
     is_active: Optional[str] = Form(None),
     sort_order: Optional[str] = Form("1"),
-    current_user: dict = Depends(require_login)
+    current_user: dict = Depends(require_permission("library_guide_create"))
 ):
     try:
         sort = int(sort_order) if sort_order and sort_order.isdigit() else 1
@@ -413,9 +405,9 @@ async def create_submit(
     if image_file and image_file.filename:
         clean_image_url = await upload_image_to_supabase(image_file, folder="guides")
     elif image_url and image_url.strip():
-        clean_image_url = image_url.strip()
+        clean_image_url = _validate_optional_url(image_url, "Đường dẫn ảnh")
 
-    clean_video_url = video_url.strip() if video_url and video_url.strip() else None
+    clean_video_url = _validate_optional_url(video_url, "Đường dẫn Video")
     admin_id = _get_admin_id(current_user)
 
     data = {
@@ -452,9 +444,9 @@ async def create_submit(
 def edit_form(
     request: Request, 
     guide_id: int,
-    current_user: dict = Depends(require_login)
+    current_user: dict = Depends(require_permission("library_guide_edit"))
 ):
-    _check_guide_permission(guide_id, current_user)
+    _check_guide_permission(guide_id, current_user, action="edit")
 
     guide_res = supabase.table("guide").select("*").eq("id", guide_id).execute()
     if not guide_res.data:
@@ -492,26 +484,19 @@ async def edit_submit(
     video_url: Optional[str] = Form(None),
     is_active: Optional[str] = Form(None),
     sort_order: Optional[str] = Form("1"),
-    current_user: dict = Depends(require_login)
+    current_user: dict = Depends(require_permission("library_guide_edit"))
 ):
-    _check_guide_permission(guide_id, current_user)
+    _check_guide_permission(guide_id, current_user, action="edit")
 
     # 1. Lấy thông tin bài viết cũ để phục vụ dọn dẹp Storage nếu đổi ảnh
     old_guide_res = supabase.table("guide").select("image_url").eq("id", guide_id).execute()
     old_image_url = old_guide_res.data[0].get("image_url") if old_guide_res.data else None
 
-    clean_image_url = image_url.strip() if image_url and image_url.strip() else None
-
-    # 2. Xử lý upload ảnh mới & xóa ảnh cũ trên Storage
+    clean_image_url = _validate_optional_url(image_url, "Đường dẫn ảnh")
     if image_file and image_file.filename:
         clean_image_url = await upload_image_to_supabase(image_file, folder="guides")
-        if old_image_url and old_image_url != clean_image_url:
-            delete_image_from_supabase(old_image_url)
-    elif clean_image_url and old_image_url and old_image_url != clean_image_url:
-        # Nếu thay bằng URL mới hoàn toàn
-        delete_image_from_supabase(old_image_url)
 
-    clean_video_url = video_url.strip() if video_url and video_url.strip() else None
+    clean_video_url = _validate_optional_url(video_url, "Đường dẫn Video")
 
     update = {
         "title": title.strip(),
@@ -524,6 +509,8 @@ async def edit_submit(
     }
 
     try:
+        if old_image_url and old_image_url != clean_image_url:
+            delete_image_from_supabase(old_image_url)
         res = supabase.table("guide").update(update).eq("id", guide_id).execute()
         if not res.data:
             raise HTTPException(status_code=404, detail="Không tìm thấy bài viết để cập nhật")
@@ -545,9 +532,9 @@ async def edit_submit(
 @router.post("/delete/{guide_id}")
 def delete_guide(
     guide_id: int,
-    current_user: dict = Depends(require_login)
+    current_user: dict = Depends(require_permission("library_guide_delete"))
 ):
-    _check_guide_permission(guide_id, current_user)
+    _check_guide_permission(guide_id, current_user, action="delete")
 
     try:
         # 1. Quét thông tin bài viết gốc để lấy link ảnh đại diện
@@ -601,7 +588,7 @@ def delete_guide(
 @router.post("/copy/{guide_id}")
 def copy_guide(
     guide_id: int,
-    current_user: dict = Depends(require_login)
+    current_user: dict = Depends(require_permission("library_guide_create"))
 ):
     try:
         admin_id = _get_admin_id(current_user)
@@ -729,7 +716,7 @@ def copy_guide(
 def view_guide(
     request: Request, 
     guide_id: int,
-    current_user: dict = Depends(require_login)
+    current_user: dict = Depends(require_permission("library_guide_view"))
 ):
     # 1. Query bài viết cơ bản
     res = (
@@ -764,19 +751,18 @@ def view_guide(
         guide["quan_tri_vien"] = None
 
     # 3. Lấy thông tin máy in
-    printer = (
-        supabase
-        .table("printer_model")
-        .select("brand, model")
-        .eq("id", guide["printer_model_id"])
-        .execute()
-    )
-
-    if printer.data:
-        p = printer.data[0]
-        guide["printer_name"] = f"{p['brand']} {p['model']}"
-    else:
-        guide["printer_name"] = "Không rõ máy"
+    guide["printer_name"] = "Không rõ máy"
+    if guide.get("printer_model_id") is not None:
+        printer = (
+            supabase
+            .table("printer_model")
+            .select("brand, model")
+            .eq("id", guide["printer_model_id"])
+            .execute()
+        )
+        if printer.data:
+            p = printer.data[0]
+            guide["printer_name"] = f"{p['brand']} {p['model']}"
 
     return templates.TemplateResponse(
         "guide_detail.html",

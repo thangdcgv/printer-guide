@@ -2,32 +2,52 @@ import logging
 import re
 import unicodedata
 from typing import Any, Dict, List, Tuple, Optional
-from pydantic import BaseModel
+
+import html
+from urllib.parse import urlparse
+
+import os
 
 from fastapi import APIRouter, Request, HTTPException, Query
-from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
+from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.database import supabase  
+from app.config import templates
+from app.database import supabase
+from app.slug import build_guide_path, parse_guide_ref
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Public Home & Guide"])
-templates = Jinja2Templates(directory="app/templates")
+
+_URL_PATTERN = re.compile(r'(https?://[^\s<>"\']+)')
 
 # =====================================================
 # HELPER FUNCTIONS
 # =====================================================
 
 def auto_linkify(text: Optional[str]) -> str:
-    """Tự động chuyển các chuỗi URL (http/https) thành thẻ <a> có thể bấm được."""
+    """Escape HTML toàn bộ text thường và URL trước khi sinh thẻ <a> (chống Stored XSS)."""
     if not text:
         return ""
-    url_pattern = re.compile(r'(https?://[^\s<>]+)')
-    def replace_url(match):
-        url = match.group(0)
-        return f'<a href="{url}" target="_blank" rel="noopener noreferrer" style="color: #2563eb; text-decoration: underline; font-weight: 500;" title="{url}">🔗 {url}</a>'
-    return url_pattern.sub(replace_url, text)
+    parts = _URL_PATTERN.split(text)
+    result = []
+    for part in parts:
+        if not part:
+            continue
+        if _URL_PATTERN.fullmatch(part):
+            parsed = urlparse(part)
+            if parsed.scheme in ("http", "https") and parsed.netloc:
+                safe_url = html.escape(part, quote=True)
+                result.append(
+                    f'<a href="{safe_url}" target="_blank" rel="noopener noreferrer" '
+                    f'style="color: #2563eb; text-decoration: underline; font-weight: 500;" '
+                    f'title="{safe_url}">🔗 {safe_url}</a>'
+                )
+            else:
+                result.append(html.escape(part))
+        else:
+            result.append(html.escape(part))
+    return "".join(result)
 
 
 def remove_accents(text: str) -> str:
@@ -110,13 +130,16 @@ def home(request: Request):
     
     try:
         if supabase:
+            guide_cols = "id, title, description, image_url, video_url, is_pinned, sort_order, created_at, printer_model_id, printer_model(brand, model)"
+
             # 1. Lấy danh sách bài GHIM
             pinned_res = (
                 supabase.table("guide")
-                .select("*, printer_model(brand, model)")
+                .select(guide_cols)
                 .eq("is_active", True)
                 .eq("is_pinned", True)
                 .order("id", desc=True)
+                .limit(12)
                 .execute()
             )
             pinned_guides = pinned_res.data or []
@@ -124,7 +147,7 @@ def home(request: Request):
             # 2. Lấy danh sách bài MỚI (chưa ghim)
             recent_res = (
                 supabase.table("guide")
-                .select("*, printer_model(brand, model)")
+                .select(guide_cols)
                 .eq("is_active", True)
                 .eq("is_pinned", False)
                 .order("id", desc=True)
@@ -151,7 +174,7 @@ def home(request: Request):
     )
 
 @router.get("/search", response_class=HTMLResponse)
-def search_guides(request: Request, q: str = ""):
+def search_guides(request: Request, q: str = Query("", max_length=100)):
     """Trang danh sách kết quả tìm kiếm đầy đủ."""
     keyword = q.strip()
     search_results = []
@@ -210,15 +233,19 @@ def search_guides(request: Request, q: str = ""):
 # 3. CHI TIẾT BÀI VIẾT
 # =====================================================
 
-@router.get("/guide/{guide_id}", response_class=HTMLResponse)
-def view_guide_detail(request: Request, guide_id: int):
+@router.get("/guide/{guide_ref}", response_class=HTMLResponse)
+def view_guide_detail(request: Request, guide_ref: str):
+    guide_id, _ = parse_guide_ref(guide_ref)
+    if guide_id is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài hướng dẫn")
+
     # 1. Lấy thông tin bài viết + printer_model + tác giả trong 1 query duy nhất (Tối ưu performance)
     try:
         guide_res = (
             supabase.table("guide")
-            .select("*, printer_model(brand, model), quan_tri_vien(ho_ten, username)")
+            .select("id, title, description, image_url, video_url, is_active, is_pinned, sort_order, created_at, printer_model_id, printer_model(brand, model), quan_tri_vien!created_by(ho_ten)")
             .eq("id", guide_id)
-            .eq("is_active", True) 
+            .eq("is_active", True)
             .execute()
         )
         if not guide_res.data:
@@ -230,6 +257,15 @@ def view_guide_detail(request: Request, guide_id: int):
     except Exception as e:
         logger.error(f"❌ Lỗi khi load chi tiết bài guide #{guide_id}: {e}")
         raise HTTPException(status_code=500, detail="Lỗi máy chủ khi tải nội dung bài viết")
+
+    # Redirect 301 về URL canonical chứa slug tiêu đề trước khi query steps/related (tránh tốn query thừa)
+    canonical_path = build_guide_path(guide["id"], guide.get("title"))
+    expected_ref = canonical_path.removeprefix("/guide/")
+    if guide_ref != expected_ref:
+        return RedirectResponse(url=canonical_path, status_code=301)
+
+    base_url = (os.getenv("BASE_URL") or "https://printer-guide.onrender.com").strip().rstrip("/")
+    canonical_url = f"{base_url}{canonical_path}"
 
     # 2. Lấy các bước hướng dẫn (Steps & Sub-steps)
     try:
@@ -355,32 +391,8 @@ def view_guide_detail(request: Request, guide_id: int):
             "guide": guide,
             "steps": steps,
             "next_guide": next_guide,
-            "related_guides": related_guides
+            "related_guides": related_guides,
+            "canonical_path": canonical_path,
+            "canonical_url": canonical_url,
         }
     )
-
-
-# =====================================================
-# 4. FEEDBACK API
-# =====================================================
-
-class FeedbackPayload(BaseModel):
-    category: str
-    rating: int
-    content: str
-    page_url: Optional[str] = None
-
-@router.post("/api/feedback")
-def create_feedback(data: FeedbackPayload):
-    try:
-        feedback_data = {
-            "category": data.category,
-            "rating": data.rating,
-            "content": data.content,
-            "page_url": data.page_url
-        }
-        supabase.table("feedbacks").insert(feedback_data).execute()
-        return {"success": True, "message": "Gửi phản hồi thành công"}
-    except Exception as e:
-        logger.error(f"❌ Lỗi lưu feedback: {e}")
-        raise HTTPException(status_code=500, detail="Không thể lưu phản hồi")

@@ -1,14 +1,27 @@
+import logging
+import os
+import re
+from xml.sax.saxutils import escape as xml_escape
+
 from fastapi import APIRouter, Response
+
 from app.config import supabase
+from app.slug import build_guide_path
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["SEO"])
 
-BASE_URL = "https://printer-guide.onrender.com"
+BASE_URL = (os.getenv("BASE_URL") or "https://printer-guide.onrender.com").strip().rstrip("/")
+_DATE_PREFIX_RE = re.compile(r"^\d{4}-\d{2}-\d{2}")
+
 
 @router.get("/robots.txt", response_class=Response)
 def get_robots_txt():
     content = f"""User-agent: *
 Allow: /
+Disallow: /admin/
+Disallow: /api/
 
 Sitemap: {BASE_URL}/sitemap.xml
 """
@@ -23,39 +36,54 @@ def get_sitemap():
         {"loc": f"{BASE_URL}/warranty/list", "priority": "0.8", "changefreq": "weekly"},
     ]
 
-    # 2. Lấy động danh sách bài viết/hướng dẫn từ Supabase (Dynamic URLs)
-    dynamic_xml = ""
+    xml_parts = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ]
+
+    # 2. Ghép các trang cố định
+    for url in static_urls:
+        xml_parts.append(
+            f"""    <url>
+        <loc>{xml_escape(url['loc'])}</loc>
+        <changefreq>{xml_escape(url['changefreq'])}</changefreq>
+        <priority>{xml_escape(url['priority'])}</priority>
+    </url>"""
+        )
+
+    # 3. Lấy động danh sách bài viết công khai từ Supabase
     try:
-        # Giả định bảng lưu hướng dẫn của bạn tên là 'guides' hoặc 'libraries'
-        # Thay tên bảng và cột phù hợp với DB của bạn nếu cần
-        res = supabase.table("guides").select("id, updated_at").execute()
-        if res.data:
-            for item in res.data:
-                guide_id = item.get("id")
-                # Thường đường dẫn xem bài viết có dạng /guide/{id} hoặc /library/{id}
-                dynamic_xml += f"""
-    <url>
-        <loc>{BASE_URL}/guide/{guide_id}</loc>
+        res = (
+            supabase.table("guide")
+            .select("id, title, created_at")
+            .eq("is_active", True)
+            .order("id", desc=True)
+            .execute()
+        )
+        for item in res.data or []:
+            guide_id = item.get("id")
+            if not guide_id:
+                continue
+            guide_url = f"{BASE_URL}{build_guide_path(guide_id, item.get('title'))}"
+            created_at = str(item.get("created_at") or "").strip()
+            lastmod_tag = ""
+            if _DATE_PREFIX_RE.match(created_at):
+                lastmod_tag = f"\n        <lastmod>{xml_escape(created_at[:10])}</lastmod>"
+            xml_parts.append(
+                f"""    <url>
+        <loc>{xml_escape(guide_url)}</loc>{lastmod_tag}
         <changefreq>monthly</changefreq>
         <priority>0.7</priority>
     </url>"""
+            )
     except Exception as e:
-        print(f"⚠️ Không thể lấy bài viết động cho sitemap: {e}")
+        logger.warning("⚠️ Không thể lấy bài viết động cho sitemap: %s", e)
 
-    # 3. Ghép các trang cố định
-    static_xml = ""
-    for url in static_urls:
-        static_xml += f"""
-    <url>
-        <loc>{url['loc']}</loc>
-        <changefreq>{url['changefreq']}</changefreq>
-        <priority>{url['priority']}</priority>
-    </url>"""
+    xml_parts.append("</urlset>")
+    sitemap_content = "\n".join(xml_parts)
 
-    # 4. Xuất file XML hoàn chỉnh
-    sitemap_content = f"""<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-{static_xml}{dynamic_xml}
-</urlset>"""
-
-    return Response(content=sitemap_content, media_type="application/xml")
+    return Response(
+        content=sitemap_content,
+        media_type="application/xml",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
