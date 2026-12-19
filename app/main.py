@@ -6,6 +6,9 @@ from fastapi.responses import RedirectResponse, JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from app.utils import track_user_visit, get_online_stats
 
+from fastapi import Depends
+
+from app.config import templates
 from app.routers import (
     admin,
     auth,
@@ -14,6 +17,7 @@ from app.routers import (
     guide_step,
     home,
     library,
+    permissions,
     printer,
     seo,
     chat,
@@ -22,9 +26,34 @@ from app.routers.auth import (
     AdminUnauthenticatedException,
     SESSION_COOKIE_NAME,
     REFRESH_COOKIE_NAME,
+    authenticate_session,
     set_auth_cookies,
 )
-from app.database import supabase
+from app.routers.permissions import (
+    PermissionDeniedException,
+    can_access,
+    can_modify_guide,
+    is_admin_role,
+    require_permission,
+)
+
+from app.slug import build_guide_path
+
+# Gắn Jinja globals 1 lần duy nhất (đọc từ RAM cache 300s -> không tốn query DB)
+templates.env.globals["can_access"] = can_access
+templates.env.globals["can_modify_guide"] = can_modify_guide
+templates.env.globals["is_admin_user"] = is_admin_role
+templates.env.globals["guide_path"] = build_guide_path
+
+SKIP_AUTH_PATHS = (
+    "/static/",
+    "/sw.js",
+    "/manifest.json",
+    "/favicon",
+    "/apple-touch-icon",
+    "/robots.txt",
+    "/sitemap.xml",
+)
 
 # =========================================================
 # APPLICATION (PHẢI KHỞI TẠO ĐẦU TIÊN)
@@ -90,38 +119,17 @@ async def count_online_users_middleware(request: Request, call_next):
 # 2. Middleware Authenticate Session (Khai báo sau -> Chạy TRƯỚC để lấy user_id)
 @app.middleware("http")
 async def auth_session_middleware(request: Request, call_next):
-    """
-    Middleware nhẹ cho Public User: Chỉ xử lý Token nếu có, KHÔNG chặn request hay check DB ở đây.
-    """
-    access_token = request.cookies.get(SESSION_COOKIE_NAME)
-    refresh_token = request.cookies.get(REFRESH_COOKIE_NAME)
+    """Bỏ qua static assets; dùng chung 1 lần resolve/refresh session và gắn cookie lên cả RedirectResponse."""
+    if request.url.path.startswith(SKIP_AUTH_PATHS):
+        return await call_next(request)
 
-    new_tokens = None
-    auth_id = None
+    user_profile = authenticate_session(request)
+    request.state.user_profile = user_profile
+    request.state.auth_id = user_profile.get("auth_id") if user_profile else None
 
-    if access_token:
-        try:
-            user_res = supabase.auth.get_user(access_token)
-            if user_res and user_res.user:
-                auth_id = user_res.user.id
-        except Exception:
-            auth_id = None
-
-    if not auth_id and refresh_token:
-        try:
-            refresh_res = supabase.auth.refresh_session(refresh_token)
-            if refresh_res and refresh_res.session and refresh_res.user:
-                auth_id = refresh_res.user.id
-                new_tokens = (
-                    refresh_res.session.access_token,
-                    refresh_res.session.refresh_token,
-                )
-        except Exception:
-            auth_id = None
-
-    request.state.auth_id = auth_id
     response: Response = await call_next(request)
 
+    new_tokens = getattr(request.state, "_new_auth_tokens", None)
     if new_tokens:
         set_auth_cookies(response, new_tokens[0], new_tokens[1])
 
@@ -132,8 +140,37 @@ async def auth_session_middleware(request: Request, call_next):
 # =========================================================
 
 @app.get("/api/admin/online-stats")
-def api_online_stats():
+def api_online_stats(current_user: dict = Depends(require_permission("library_online_stats"))):
     return get_online_stats()
+
+
+@app.exception_handler(PermissionDeniedException)
+async def permission_denied_handler(
+    request: Request,
+    exc: PermissionDeniedException,
+):
+    accept_header = request.headers.get("accept", "")
+    is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
+    is_api_route = request.url.path.startswith("/api/") or "/api/" in request.url.path or "application/json" in accept_header
+
+    if is_ajax or is_api_route:
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={"success": False, "message": exc.message},
+        )
+
+    user_profile = getattr(request.state, "user_profile", None)
+    return templates.TemplateResponse(
+        "access_denied.html",
+        {
+            "request": request,
+            "current_user": user_profile,
+            "user": user_profile,
+            "admin": user_profile,
+            "message": exc.message,
+        },
+        status_code=status.HTTP_403_FORBIDDEN,
+    )
 
 
 @app.exception_handler(AdminUnauthenticatedException)
@@ -208,3 +245,4 @@ app.include_router(library.router)
 app.include_router(printer.router)
 app.include_router(seo.router)
 app.include_router(chat.router)
+app.include_router(permissions.router)
