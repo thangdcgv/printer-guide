@@ -314,10 +314,10 @@
 
     <form id="loginForm" method="POST" action="/admin/login" novalidate>
         <div class="form-group">
-            <label class="form-label" for="username">Số điện thoại, tên đăng nhập hoặc Email</label>
-            <input type="text" id="username" name="username" class="form-input" value="{{ username or '' }}" placeholder="Ví dụ: 0931xxxxxx, thangnv hoặc email..." required autofocus autocomplete="username" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false">
-            <div class="field-error" id="username-error">Vui lòng nhập số điện thoại, tên đăng nhập hoặc email.</div>
-            <div class="helper-text">Hỗ trợ đăng nhập bằng số điện thoại (0xxxxxxxxx / +84...), username hoặc email.</div>
+            <label class="form-label" for="username">Số điện thoại hoặc Email</label>
+            <input type="text" id="username" name="username" class="form-input" value="{{ username or '' }}" placeholder="nhập tài khoản" required autofocus autocomplete="username" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false">
+            <div class="field-error" id="username-error">Vui lòng nhập số điện thoại hoặc email.</div>
+            <div class="helper-text">Đăng nhập bằng số điện thoại (0xxxxxxxxx / +84...) hoặc email.</div>
         </div>
 
         <div class="form-group">
