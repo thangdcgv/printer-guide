@@ -74,24 +74,6 @@ textarea.modern-control {
     outline: none;
 }
 
-/* AUTO-TAG INFO BOX */
-.auto-tag-notice {
-    background: #f1f5f9;
-    border: 1px dashed #cbd5e1;
-    border-radius: 10px;
-    padding: 12px 16px;
-    margin-bottom: 20px;
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-}
-
-.auto-tag-notice span {
-    font-size: 0.85rem;
-    color: #475569;
-    line-height: 1.4;
-}
-
 /* BUTTON */
 .btn-modern {
     height: 40px;
@@ -157,7 +139,7 @@ textarea.modern-control {
 </style>
 
 <div class="guide-form-ui">
-    <div style="max-width: 760px; margin: 0 auto;">
+    <div style="width: 100%;">
 
         <!-- HEADER -->
         <div class="mb-3">
@@ -276,14 +258,6 @@ textarea.modern-control {
                             📌 Dán link YouTube (thường, Shorts, youtu.be, Live) hoặc file .mp4 — video sẽ phát trực tiếp ngay bên dưới.
                         </div>
                         <div id="videoPreviewContainer" class="mt-2" style="display: none; max-width: 560px;"></div>
-                    </div>
-
-                    <!-- AUTO-TAG NOTICE -->
-                    <div class="auto-tag-notice">
-                        <span style="font-size: 1.1rem;">🏷️</span>
-                        <span>
-                            <strong>Hệ thống Tự động gắn thẻ (Auto-Tagging):</strong> Các từ khóa phân loại và tên dòng máy sẽ được hệ thống tự động phân tích và tạo thẻ Tag dựa vào <b>Model máy in</b> và <b>Tiêu đề</b> bạn vừa nhập.
-                        </span>
                     </div>
 
                     <!-- ROW: SORT ORDER & STATUS -->

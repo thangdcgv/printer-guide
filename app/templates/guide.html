@@ -18,9 +18,10 @@
 }
 
 .admin-container {
-    max-width: 1200px;
+    width: 100%;
+    max-width: 1680px;
     margin: 0 auto;
-    padding: 0 1rem;
+    padding: 0 clamp(12px, 1.5vw, 24px);
 }
 
 .glass-card {
@@ -168,10 +169,20 @@
     background: #f8fafc;
 }
 
+.guide-title-row {
+    font-size: 0.9rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.guide-description {
+    max-width: 420px;
+}
+
 /* =================================================
-   BRAND TAG & STATUS
+   BRAND CHIP & STATUS
 ================================================= */
-.brand-tag {
+.brand-chip {
     font-size: 0.7rem;
     padding: 2px 8px;
     border-radius: 6px;
@@ -216,7 +227,7 @@
 }
 
 /* Badge nhãn đã ghim cạnh tiêu đề bài viết */
-.badge-pinned-tag {
+.badge-pinned {
     background: #fef3c7;
     color: #b45309;
     border: 1px solid #fcd34d;
@@ -446,7 +457,7 @@
                             Lọc
                         </button>
                         
-                        {% if search or selected_printer_id or selected_created_by or selected_tag_id or (status is not none and status != '') %}
+                        {% if search or selected_printer_id or selected_created_by or (status is not none and status != '') %}
                         <a href="/admin/guide" class="btn-secondary-modern px-3" title="Xóa bộ lọc" style="color: #ef4444; border-color: #fecaca; background-color: #fef2f2;">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                         </a>
@@ -481,7 +492,7 @@
                             <!-- Máy In -->
                             <td>
                                 {% if g.printer_model %}
-                                    <span class="brand-tag">{{ g.printer_model.brand }}</span>
+                                    <span class="brand-chip">{{ g.printer_model.brand }}</span>
                                     <div class="fw-semibold text-dark" style="color: #0f172a; font-size: 0.9rem;">
                                         {{ g.printer_model.model }}
                                     </div>
@@ -504,10 +515,10 @@
 
                             <!-- Bài Hướng Dẫn: THÊM BADGE GHIM TẠI ĐÂY -->
                             <td>
-                                <div class="fw-bold text-dark mb-1 d-flex align-items-center gap-2" style="color: #0f172a; font-size: 0.725rem; line-height: 1.4;">
+                                <div class="guide-title-row fw-bold text-dark mb-1 d-flex align-items-center gap-2" style="color: #0f172a;">
                                     <span>{{g.title}}</span>
                                     {% if g.is_pinned %}
-                                        <span class="badge-pinned-tag" title="Bài viết đang ghim ở trang chủ">📌 Đã ghim</span>
+                                        <span class="badge-pinned" title="Bài viết đang ghim ở trang chủ">📌 Đã ghim</span>
                                     {% endif %}
                                 </div>
                                 
@@ -525,31 +536,8 @@
                                 </div>
 
                                 {% if g.description %}
-                                    <div class="text-muted small text-truncate" style="max-width: 320px; color: #64748b; font-size: 0.8125rem;">
+                                    <div class="guide-description text-muted small text-truncate" style="color: #64748b; font-size: 0.8125rem;">
                                         {{g.description}}
-                                    </div>
-                                {% endif %}
-                                {% if g.guide_tags %}
-                                    <div class="d-flex gap-1 flex-wrap mt-1 align-items-center">
-                                        {% for gt in g.guide_tags %}
-                                            {% if gt.tags and loop.index <= 4 %}
-                                                <a href="?tag_id={{ gt.tags.id }}" 
-                                                class="badge text-decoration-none hover-shadow" 
-                                                title="Bấm để lọc theo tag: {{ gt.tags.name }}"
-                                                style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 4px; display: inline-flex; align-items: center; transition: all 0.2s;">
-                                                    <span style="opacity: 0.6; margin-right: 1px;">#</span>{{ gt.tags.name }}
-                                                </a>
-                                            {% endif %}
-                                        {% endfor %}
-
-                                        <!-- Nếu nhiều hơn 4 tag thì hiện số lượng tag còn lại -->
-                                        {% if g.guide_tags|length > 4 %}
-                                            <span class="badge" 
-                                                title="Còn {{ g.guide_tags|length - 4 }} tag khác"
-                                                style="background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; font-size: 0.68rem; padding: 2px 6px; border-radius: 4px;">
-                                                +{{ g.guide_tags|length - 4 }}
-                                            </span>
-                                        {% endif %}
                                     </div>
                                 {% endif %}
                             </td>
@@ -641,7 +629,7 @@
     </svg>
 </button>
         {% if total_pages > 1 %}
-        {% set qs = '&search=' ~ ((search or '')|urlencode) ~ '&printer_model_id=' ~ ((selected_printer_id or '')|string|urlencode) ~ '&guide_status=' ~ ((status if status is not none else '')|string|urlencode) ~ '&tag_id=' ~ ((selected_tag_id or '')|string|urlencode) ~ '&created_by=' ~ ((selected_created_by or '')|string|urlencode) %}
+        {% set qs = '&search=' ~ ((search or '')|urlencode) ~ '&printer_model_id=' ~ ((selected_printer_id or '')|string|urlencode) ~ '&guide_status=' ~ ((status if status is not none else '')|string|urlencode) ~ '&created_by=' ~ ((selected_created_by or '')|string|urlencode) %}
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border bg-white px-3 py-2 mt-4 rounded-3 shadow-sm">
             <div class="small text-muted">
                 Hiển thị từ <strong>{{ (page - 1) * per_page + 1 }}</strong> đến

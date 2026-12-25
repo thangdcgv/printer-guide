@@ -7,14 +7,14 @@
     <meta name="robots" content="index, follow">
 
     <!-- 1. SEO TIÊU ĐỀ & MÔ TẢ -->
-    <title>{% block title %}Thư viện Hướng dẫn & sửa chữa máy in Đại Thành{% endblock %}</title>
+    <title>{% block title %}Thư viện Hướng dẫn & sửa chữa MÁY IN ĐẠI THÀNH{% endblock %}</title>
     <meta name="description" content="{% block description %}Trang tra cứu hướng dẫn sử dụng máy in phun, máy in laser và tài liệu hướng dẫn khắc phục lỗi máy in nhanh chóng, chính xác.{% endblock %}">
-    <meta name="keywords" content="hướng dẫn máy in, tra cứu lỗi máy in, sửa lỗi máy in đơn giản, hướng dẫn sử dụng phần mềm hỗ trợ in, thiết kế - in ấn tại Máy in Đại Thành">
+    <meta name="keywords" content="hướng dẫn máy in, tra cứu lỗi máy in, sửa lỗi máy in đơn giản, hướng dẫn sử dụng phần mềm hỗ trợ in, thiết kế - in ấn tại MÁY IN ĐẠI THÀNH">
     <link rel="canonical" href="https://printer-guide.onrender.com{% if request %}{{ request.url.path }}{% endif %}">
 
     <!-- KHAI BÁO TÊN THƯƠNG HIỆU CHO GOOGLE SITE NAME -->
-    <meta name="application-name" content="Máy In Đại Thành">
-    <meta property="og:site_name" content="Máy In Đại Thành">
+    <meta name="application-name" content="MÁY IN ĐẠI THÀNH">
+    <meta property="og:site_name" content="MÁY IN ĐẠI THÀNH">
 
     <!-- 2. OPEN GRAPH & TWITTER CARDS -->
     <meta property="og:type" content="{% block og_type %}website{% endblock %}">
@@ -28,16 +28,14 @@
     <meta name="twitter:description" content="{{ self.description() }}">
     <meta name="twitter:image" content="{% block twitter_image %}{{ self.og_image() if self.og_image else 'https://printer-guide.onrender.com/static/icons/icon-192.png' }}{% endblock %}">
 
-    <link rel="icon" type="image/png" sizes="48x48" href="/static/icons/dt-library/icon-48.png?v=4">
-    <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/dt-library/favicon-32x32.png?v=4">
-    <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/dt-library/icon-192.png?v=4">
-    <link rel="shortcut icon" type="image/x-icon" href="/static/icons/dt-library/favicon.ico?v=4">
-    <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/dt-library/apple-touch-icon.png?v=4">
-    <link rel="manifest" href="/static/manifest.json?v=4">
+    <link rel="icon" type="image/svg+xml" href="/static/icons/printer-guide.svg?v=5">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32x32.png?v=5">
+    <link rel="shortcut icon" type="image/x-icon" href="/static/icons/favicon.ico?v=5">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png?v=5">
+    <link rel="manifest" href="/static/manifest.json?v=5">
 
     <!-- 4. PWA MANIFEST & THEME COLOR -->
-    <link rel="manifest" href="/static/manifest.json?v=2">
-    <meta name="theme-color" content="#0a0f1d">
+    <meta name="theme-color" content="#17263c">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -52,15 +50,7 @@
     <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
 
     <!-- 6. PWA SERVICE WORKER REGISTRATION -->
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/static/sw.js')
-                    .then(reg => console.log('PWA Service Worker registered:', reg.scope))
-                    .catch(err => console.error('PWA SW registration failed:', err));
-            });
-        }
-    </script>
+    <script src="{{ url_for('static', path='js/service-worker-registration.js') }}" defer></script>
 
     <!-- 7. STRUCTURED DATA (GỘP GRAPH SCHEMA CHUẨN GOOGLE) -->
     <script type="application/ld+json">
@@ -71,8 +61,8 @@
           "@type": "WebSite",
           "@id": "https://printer-guide.onrender.com/#website",
           "url": "https://printer-guide.onrender.com/",
-          "name": "Máy In Đại Thành",
-          "alternateName": ["Thư viện Máy In Đại Thành"]
+          "name": "MÁY IN ĐẠI THÀNH",
+          "alternateName": ["Thư viện MÁY IN ĐẠI THÀNH"]
         },
         {
           "@type": "TechArticle",
@@ -81,7 +71,7 @@
           "image": "{% block og_image_schema %}https://printer-guide.onrender.com/static/icons/icon-192.png{% endblock %}",
           "publisher": {
             "@type": "Organization",
-            "name": "Máy In Đại Thành",
+            "name": "MÁY IN ĐẠI THÀNH",
             "logo": {
               "@type": "ImageObject",
               "url": "https://printer-guide.onrender.com/static/icons/icon-192.png"
@@ -146,9 +136,9 @@
 
         .app-container {
             width: 100%;
-            max-width: 1100px;
+            max-width: none;
             margin: 0 auto;
-            padding: 20px 16px 40px;
+            padding: 20px clamp(16px, 2vw, 32px) 40px;
         }
 
         .app-header {
@@ -665,9 +655,9 @@
 
         <!-- HEADER -->
         <header class="app-header">
-            <a href="/" class="app-brand" aria-label="Trang chủ Thư viện Máy in Đại Thành">
+            <a href="/" class="app-brand" aria-label="Trang chủ Thư viện MÁY IN ĐẠI THÀNH">
                 <span class="app-brand-icon" aria-hidden="true">🖨️</span>
-                <span>Thư viện Máy in Đại Thành</span>
+                <span>Thư viện MÁY IN ĐẠI THÀNH</span>
             </a>
         </header>
 
@@ -795,9 +785,8 @@
             });
         }, 3500);
 
-        // Khởi tạo Chatbot & Trợ lý ảo
+        // Khởi tạo chatbot khi trang có giao diện chat tương ứng.
         initAIChatbot();
-        initVirtualAssistant();
     });
 
     /* =====================================================
@@ -911,27 +900,77 @@
                 const loadingEl = document.getElementById(loadingId);
                 if (loadingEl) loadingEl.remove();
 
-                if (data.success) {
-                    let formattedReply = data.reply.replace(/\[(.*?)\]\((.*?)\)/g, '<a href="$2" target="_blank" style="color: #2563eb; font-weight: 600; text-decoration: underline;">$1</a>');
-                    chatMessages.innerHTML += `
-                        <div style="background: #ffffff; color: #1e293b; padding: 10px 14px; border-radius: 12px 12px 12px 2px; max-width: 85%; border: 1px solid #e2e8f0; line-height: 1.45; word-break: break-word;">
-                            ${formattedReply}
-                        </div>`;
-                } else {
-                    chatMessages.innerHTML += `
-                        <div style="background: #fef2f2; color: #dc2626; padding: 10px 14px; border-radius: 12px; max-width: 85%;">
-                            Không thể lấy phản hồi từ AI.
-                        </div>`;
-                }
+                appendAssistantMessage(
+                    data.reply || "Không thể lấy phản hồi từ AI.",
+                    data.sources,
+                    !data.success
+                );
             } catch (e) {
                 const loadingEl = document.getElementById(loadingId);
                 if (loadingEl) loadingEl.remove();
-                chatMessages.innerHTML += `
-                    <div style="background: #fef2f2; color: #dc2626; padding: 10px 14px; border-radius: 12px; max-width: 85%;">
-                        Không thể kết nối đến máy chủ.
-                    </div>`;
+                appendAssistantMessage("Không thể kết nối đến máy chủ.", [], true);
             }
             chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function appendAssistantMessage(reply, sources, isError) {
+            const bubble = document.createElement("div");
+            bubble.style.cssText = `background: ${isError ? "#fef2f2" : "#ffffff"}; color: ${isError ? "#b91c1c" : "#1e293b"}; padding: 10px 14px; border-radius: 12px 12px 12px 2px; max-width: 92%; border: 1px solid ${isError ? "#fecaca" : "#e2e8f0"}; line-height: 1.45; word-break: break-word;`;
+            const responseText = document.createElement("div");
+            responseText.style.whiteSpace = "pre-wrap";
+            responseText.textContent = reply;
+            bubble.appendChild(responseText);
+
+            const validSources = (Array.isArray(sources) ? sources : [])
+                .map((source) => ({ source, url: safeChatUrl(source.url) }))
+                .filter((entry) => entry.url);
+            if (validSources.length) {
+                const heading = document.createElement("div");
+                heading.textContent = "Nội dung liên quan:";
+                heading.style.cssText = "margin-top: 9px; font-weight: 700;";
+                bubble.appendChild(heading);
+
+                validSources.forEach(({ source, url }) => {
+                    const item = document.createElement("div");
+                    item.style.cssText = "margin-top: 6px; padding: 7px 8px; background: #f8fafc; border-radius: 8px;";
+                    const link = document.createElement("a");
+                    link.href = url.href;
+                    link.textContent = source.section
+                        ? `${source.title} · ${source.section}`
+                        : source.title;
+                    link.style.cssText = "color: #2563eb; font-weight: 700; text-decoration: underline;";
+                    if (url.hostname === "zalo.me") {
+                        link.target = "_blank";
+                        link.rel = "noopener noreferrer";
+                    }
+                    item.appendChild(link);
+
+                    if (source.excerpt) {
+                        const excerpt = document.createElement("div");
+                        excerpt.textContent = source.excerpt;
+                        excerpt.style.cssText = "margin-top: 3px; color: #475569; font-size: 0.76rem;";
+                        item.appendChild(excerpt);
+                    }
+                    bubble.appendChild(item);
+                });
+            }
+            chatMessages.appendChild(bubble);
+        }
+
+        function safeChatUrl(value) {
+            if (typeof value !== "string") return null;
+            try {
+                const url = new URL(value, window.location.origin);
+                if (url.origin === window.location.origin && url.pathname.startsWith("/guide/")) {
+                    return url;
+                }
+                if (url.protocol === "https:" && url.hostname === "zalo.me") {
+                    return url;
+                }
+            } catch (e) {
+                return null;
+            }
+            return null;
         }
 
         if (sendBtn) sendBtn.onclick = sendMessage;

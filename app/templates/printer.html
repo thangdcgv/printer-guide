@@ -155,9 +155,9 @@
 }
 
 /* =================================================
-   BRAND TAG
+   BRAND CHIP
 ================================================= */
-.brand-tag {
+.brand-chip {
     font-size: 0.75rem;
     padding: 3px 10px;
     border-radius: 6px;
@@ -219,7 +219,7 @@
 </style>
 
 <div class="modern-ui">
-    <div class="container-fluid p-0" style="max-width: 1200px; margin: 0 auto;">
+    <div class="container-fluid p-0 w-100">
         
         <!-- HEADER -->
         <div class="header-box d-flex justify-content-between align-items-center mb-3">
@@ -319,7 +319,7 @@
                             
                             <!-- [BỔ SUNG 2] Thương hiệu (Xử lý fallback khi rỗng) -->
                             <td>
-                                <span class="brand-tag">{{ p.brand or 'KHÔNG RÕ' }}</span>
+                                <span class="brand-chip">{{ p.brand or 'KHÔNG RÕ' }}</span>
                             </td>
 
                             <!-- [BỔ SUNG 3] Model (Xử lý fallback khi rỗng) -->
