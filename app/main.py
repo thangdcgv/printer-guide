@@ -206,7 +206,11 @@ async def admin_unauthenticated_handler(
 
 @app.get("/sw.js", include_in_schema=False)
 async def get_service_worker():
-    return FileResponse("app/static/sw.js", media_type="application/javascript")
+    return FileResponse(
+        "app/static/sw.js",
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 @app.get("/manifest.json", include_in_schema=False)
@@ -215,13 +219,27 @@ async def get_manifest():
 
 
 @app.get("/favicon.ico", include_in_schema=False)
+async def favicon_ico_fallback():
+    favicon_path = "app/static/icons/favicon.ico"
+    if os.path.exists(favicon_path):
+        return FileResponse(favicon_path, media_type="image/x-icon")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @app.get("/favicon.png", include_in_schema=False)
-@app.get("/apple-touch-icon.png", include_in_schema=False)
-@app.get("/apple-touch-icon-precomposed.png", include_in_schema=False)
-async def favicon_fallback():
+async def favicon_png_fallback():
     favicon_path = "app/static/favicon.png"
     if os.path.exists(favicon_path):
-        return FileResponse(favicon_path)
+        return FileResponse(favicon_path, media_type="image/png")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.get("/apple-touch-icon.png", include_in_schema=False)
+@app.get("/apple-touch-icon-precomposed.png", include_in_schema=False)
+async def apple_touch_icon_fallback():
+    favicon_path = "app/static/icons/apple-touch-icon.png"
+    if os.path.exists(favicon_path):
+        return FileResponse(favicon_path, media_type="image/png")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
