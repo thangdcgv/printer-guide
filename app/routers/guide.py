@@ -1,13 +1,13 @@
-import re
 import logging
 from typing import Optional
+from urllib.parse import urlparse
 
 from app.services.storage_service import upload_image_to_supabase, delete_image_from_supabase
 # ✅ FIX LỖI: Xóa trùng lặp 'status' trong FastAPI import
 from fastapi import APIRouter, Request, Form, status, HTTPException, Depends, UploadFile, File
 from fastapi.responses import HTMLResponse, RedirectResponse
 from app.config import templates
-from app.database import supabase
+from app.database import supabase_admin
 from app.routers.auth import require_login
 from app.routers.permissions import can_modify_guide, require_permission
 
@@ -23,12 +23,33 @@ UPLOAD_DIR = "app/static/images"
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 KNOWN_BRANDS = ["brother", "canon", "epson", "hp"]
 
-TECHNICAL_KEYWORDS = [
-    "Driver", "Reset", "Mã lỗi", "Hộp bảo trì", "Đầu phun", 
-    "Kẹt giấy", "Bơm mực", "Nạp mực", "Firmware", "Cài đặt", 
-    "Sửa lỗi", "Tháo lắp", "Cáp in", "Mainboard", "Lắp mực", 
-    "Mực in", "In qua Wifi", "In mạng", "Cổng USB"
-]
+def _validate_optional_url(raw_url: Optional[str], field_name: str) -> Optional[str]:
+    if not raw_url or not raw_url.strip():
+        return None
+
+    cleaned_url = raw_url.strip()
+    parsed = None
+    try:
+        parsed = urlparse(cleaned_url)
+        hostname = parsed.hostname or ""
+    except ValueError:
+        hostname = ""
+
+    if (
+        len(cleaned_url) > 2048
+        or any(ord(char) <= 32 for char in cleaned_url)
+        or parsed is None
+        or parsed.scheme not in ("http", "https")
+        or not hostname
+        or hostname == "..."
+        or ("." not in hostname and hostname != "localhost")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Trường '{field_name}' không hợp lệ. URL phải bắt đầu bằng http:// hoặc https://",
+        )
+
+    return cleaned_url
 
 
 # =====================================================
@@ -42,71 +63,6 @@ def _get_brand_class(brand_name: str) -> str:
         if kb in brand_lower:
             return f"brand-{kb}"
     return "brand-other"
-
-
-# ✅ FIX LỖI: Chuyển về hàm synchronous 'def' để tránh block Event Loop
-def auto_generate_and_link_tags(guide_id: int, printer_model_id: Optional[int], title: str) -> None:
-    """Tự động sinh tag chuẩn xác từ Model máy in và Whitelist từ khóa kỹ thuật."""
-    tag_names_to_add = set()
-
-    if printer_model_id:
-        try:
-            printer_res = supabase.table("printer_model").select("brand, model").eq("id", printer_model_id).execute()
-            if printer_res.data:
-                p = printer_res.data[0]
-                brand = (p.get("brand") or "").strip()
-                model = (p.get("model") or "").strip()
-                
-                if brand:
-                    tag_names_to_add.add(brand)
-                if model:
-                    tag_names_to_add.add(model)
-                if brand and model:
-                    tag_names_to_add.add(f"{brand} {model}")
-        except Exception as e:
-            logger.error(f"❌ Lỗi khi lấy printer_model #{printer_model_id}: {e}")
-
-    if title:
-        title_lower = title.lower()
-        for kw in TECHNICAL_KEYWORDS:
-            if re.search(r'\b' + re.escape(kw.lower()) + r'\b', title_lower):
-                tag_names_to_add.add(kw)
-
-    if not tag_names_to_add:
-        supabase.table("guide_tags").delete().eq("guide_id", guide_id).execute()
-        return
-
-    try:
-        tag_names_list = list(tag_names_to_add)
-        existing_tags_res = supabase.table("tags").select("id, name").execute()
-        all_existing_tags = existing_tags_res.data or []
-        
-        existing_map = {t["name"].strip().lower(): t["id"] for t in all_existing_tags}
-        
-        tag_ids = []
-        missing_payload = []
-
-        for name in tag_names_list:
-            clean_name_lower = name.strip().lower()
-            if clean_name_lower in existing_map:
-                tag_ids.append(existing_map[clean_name_lower])
-            else:
-                missing_payload.append({"name": name, "color": "blue"})
-
-        if missing_payload:
-            new_tags_res = supabase.table("tags").insert(missing_payload).execute()
-            if new_tags_res.data:
-                for nt in new_tags_res.data:
-                    tag_ids.append(nt["id"])
-
-        supabase.table("guide_tags").delete().eq("guide_id", guide_id).execute()
-        if tag_ids:
-            unique_tag_ids = list(set(tag_ids))
-            tag_links = [{"guide_id": guide_id, "tag_id": tid} for tid in unique_tag_ids]
-            supabase.table("guide_tags").insert(tag_links).execute()
-
-    except Exception as e:
-        logger.error(f"❌ Lỗi khi đồng bộ tags cho guide #{guide_id}: {e}")
 
 
 def _is_guide_owner(guide_created_by, current_user: dict) -> bool:
@@ -131,7 +87,7 @@ def _can_delete_guide_record(guide_created_by, current_user: dict) -> bool:
 
 def _check_guide_permission(guide_id: int, current_user: dict, action: str = "edit") -> dict:
     """Kiểm tra quyền chỉnh sửa/ghim/xóa bài viết theo RBAC + chính chủ."""
-    res = supabase.table("guide").select("id, title, created_by").eq("id", guide_id).execute()
+    res = supabase_admin.table("guide").select("id, title, created_by").eq("id", guide_id).execute()
     if not res.data:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -172,7 +128,7 @@ def _get_admin_id(current_user: dict) -> Optional[int]:
     auth_id = current_user.get("auth_id") or current_user.get("user_id")
     if auth_id:
         try:
-            res = supabase.table("quan_tri_vien").select("id").eq("auth_id", auth_id).limit(1).execute()
+            res = supabase_admin.table("quan_tri_vien").select("id").eq("auth_id", auth_id).limit(1).execute()
             if res.data:
                 return res.data[0]["id"]
         except Exception as e:
@@ -194,7 +150,6 @@ def list_guides(
     created_by: Optional[str] = None,
     author_id: Optional[str] = None,
     guide_status: Optional[str] = None,
-    tag_id: Optional[str] = None,
     page: int = 1,
     current_user: dict = Depends(require_permission("library_guide_view"))
 ):
@@ -202,11 +157,10 @@ def list_guides(
     page = max(1, page)
 
     raw_author_id = created_by or author_id
-    parsed_tag_id = int(tag_id) if tag_id and tag_id.isdigit() else None
     parsed_author_id = int(raw_author_id) if raw_author_id and raw_author_id.isdigit() else None
 
     def build_query(select_fields: str):
-        query = supabase.table("guide").select(select_fields, count="exact")
+        query = supabase_admin.table("guide").select(select_fields, count="exact")
         if search and search.strip():
             query = query.ilike("title", f"%{search.strip()}%")
         if printer_model_id and printer_model_id.isdigit():
@@ -215,13 +169,9 @@ def list_guides(
             query = query.eq("created_by", parsed_author_id)
         if guide_status in ["0", "1"]:
             query = query.eq("is_active", guide_status == "1")
-        if parsed_tag_id:
-            query = query.eq("guide_tags.tag_id", parsed_tag_id)
-            
         return query.order("is_pinned", desc=True).order("sort_order").order("id", desc=True)
 
-    tag_relation = "guide_tags!inner(tag_id, tags(*))" if parsed_tag_id else "guide_tags(tag_id, tags(*))"
-    select_query = f"*, printer_model(*), {tag_relation}, quan_tri_vien!created_by(ho_ten, username)"
+    select_query = "*, printer_model(*), quan_tri_vien!created_by(ho_ten, username)"
 
     try:
         start_idx = (page - 1) * PER_PAGE
@@ -233,10 +183,9 @@ def list_guides(
     except Exception as e:
         logger.warning(f"Lỗi query JOIN nâng cao, chuyển sang fallback query cơ bản: {e}")
         try:
-            fallback_select = f"*, {tag_relation}" if parsed_tag_id else "*"
             start_idx = (page - 1) * PER_PAGE
             end_idx = start_idx + PER_PAGE - 1
-            guides_res = build_query(fallback_select).range(start_idx, end_idx).execute()
+            guides_res = build_query("*").range(start_idx, end_idx).execute()
             guides = guides_res.data or []
             total_count = guides_res.count if guides_res.count is not None else len(guides)
         except Exception as fb_err:
@@ -254,20 +203,12 @@ def list_guides(
             guides_res = build_query(select_query).range(start_idx, end_idx).execute()
             guides = guides_res.data or []
         except Exception:
-            fallback_select = f"*, {tag_relation}" if parsed_tag_id else "*"
-            guides_res = build_query(fallback_select).range(start_idx, end_idx).execute()
+            guides_res = build_query("*").range(start_idx, end_idx).execute()
             guides = guides_res.data or []
 
     try:
-        tags_res = supabase.table("tags").select("*").order("name").execute()
-        all_tags = tags_res.data or []
-    except Exception as e:
-        logger.warning(f"Chưa thể lấy danh sách tags: {e}")
-        all_tags = []
-
-    try:
         printers_res = (
-            supabase
+            supabase_admin
             .table("printer_model")
             .select("id, brand, model")
             .order("brand")
@@ -285,7 +226,7 @@ def list_guides(
     admin_map = {}
     try:
         guide_authors_res = (
-            supabase
+            supabase_admin
             .table("guide")
             .select("created_by")
             .not_.is_("created_by", "null")
@@ -299,7 +240,7 @@ def list_guides(
 
         if active_author_ids:
             admins_res = (
-                supabase
+                supabase_admin
                 .table("quan_tri_vien")
                 .select("id, ho_ten, username")
                 .in_("id", active_author_ids)
@@ -343,8 +284,6 @@ def list_guides(
             "authors": authors,
             "selected_created_by": raw_author_id or "",
             "selected_author_id": raw_author_id or "",
-            "all_tags": all_tags,
-            "selected_tag_id": parsed_tag_id,
             "search": search or "",
             "search_query": search or "",
             "selected_printer_id": selected_pm_id,
@@ -371,12 +310,12 @@ def toggle_pin_guide(
 ):
     _check_guide_permission(guide_id, current_user, action="edit")
     try:
-        res = supabase.table("guide").select("is_pinned").eq("id", guide_id).execute()
+        res = supabase_admin.table("guide").select("is_pinned").eq("id", guide_id).execute()
         if not res.data:
             raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
 
         current_pinned = res.data[0].get("is_pinned") or False
-        supabase.table("guide").update({
+        supabase_admin.table("guide").update({
             "is_pinned": not current_pinned,
             "updated_by": _get_admin_id(current_user),
         }).eq("id", guide_id).execute()
@@ -396,7 +335,7 @@ def create_form(
     current_user: dict = Depends(require_permission("library_guide_create"))
 ):
     printers = (
-        supabase
+        supabase_admin
         .table("printer_model")
         .select("id, brand, model")
         .order("brand")
@@ -457,12 +396,8 @@ async def create_submit(
     }
 
     try:
-        res = supabase.table("guide").insert(data).execute()
-        if res.data:
-            new_guide_id = res.data[0]["id"]
-            # Gọi helper auto_generate_and_link_tags (Synchronous)
-            auto_generate_and_link_tags(new_guide_id, printer_model_id, title.strip())
-        else:
+        res = supabase_admin.table("guide").insert(data).execute()
+        if not res.data:
             raise HTTPException(status_code=500, detail="Không thể tạo bài viết mới trong database.")
     except Exception as e:
         logger.error(f"❌ Lỗi khi tạo mới bài hướng dẫn: {e}")
@@ -483,12 +418,12 @@ def edit_form(
 ):
     _check_guide_permission(guide_id, current_user, action="edit")
 
-    guide_res = supabase.table("guide").select("*").eq("id", guide_id).execute()
+    guide_res = supabase_admin.table("guide").select("*").eq("id", guide_id).execute()
     if not guide_res.data:
         return RedirectResponse("/admin/guide", status_code=status.HTTP_303_SEE_OTHER)
 
     printers = (
-        supabase
+        supabase_admin
         .table("printer_model")
         .select("id, brand, model")
         .order("brand")
@@ -524,7 +459,7 @@ async def edit_submit(
     _check_guide_permission(guide_id, current_user, action="edit")
 
     # 1. Lấy thông tin bài viết cũ để phục vụ dọn dẹp Storage nếu đổi ảnh
-    old_guide_res = supabase.table("guide").select("image_url").eq("id", guide_id).execute()
+    old_guide_res = supabase_admin.table("guide").select("image_url").eq("id", guide_id).execute()
     old_image_url = old_guide_res.data[0].get("image_url") if old_guide_res.data else None
 
     clean_image_url = _validate_optional_url(image_url, "Đường dẫn ảnh")
@@ -545,13 +480,12 @@ async def edit_submit(
     }
 
     try:
-        if old_image_url and old_image_url != clean_image_url:
-            delete_image_from_supabase(old_image_url)
-        res = supabase.table("guide").update(update).eq("id", guide_id).execute()
+        res = supabase_admin.table("guide").update(update).eq("id", guide_id).execute()
         if not res.data:
             raise HTTPException(status_code=404, detail="Không tìm thấy bài viết để cập nhật")
         
-        auto_generate_and_link_tags(guide_id, printer_model_id, title.strip())
+        if old_image_url and old_image_url != clean_image_url:
+            delete_image_from_supabase(old_image_url)
     except HTTPException:
         raise
     except Exception as e:
@@ -574,11 +508,11 @@ def delete_guide(
 
     try:
         # 1. Quét thông tin bài viết gốc để lấy link ảnh đại diện
-        guide_res = supabase.table("guide").select("image_url").eq("id", guide_id).execute()
+        guide_res = supabase_admin.table("guide").select("image_url").eq("id", guide_id).execute()
         main_image_url = guide_res.data[0].get("image_url") if guide_res.data else None
 
         # 2. Quét danh sách các bước lớn (guide_step) & lấy ID + link ảnh
-        steps_res = supabase.table("guide_step").select("id, image_urls").eq("guide_id", guide_id).execute()
+        steps_res = supabase_admin.table("guide_step").select("id, image_urls").eq("guide_id", guide_id).execute()
         steps_data = steps_res.data or []
         step_ids = [s["id"] for s in steps_data]
         
@@ -593,16 +527,16 @@ def delete_guide(
         # 3. Quét danh sách các bước nhỏ (guide_sub_steps) lấy link ảnh
         sub_step_images = []
         if step_ids:
-            sub_res = supabase.table("guide_sub_steps").select("image_url").in_("step_id", step_ids).execute()
+            sub_res = supabase_admin.table("guide_sub_steps").select("image_url").in_("step_id", step_ids).execute()
             sub_step_images = [sub["image_url"] for sub in (sub_res.data or []) if sub.get("image_url")]
 
         # 4. Xóa dữ liệu trong Database (Thứ tự: con -> mẹ)
         if step_ids:
-            supabase.table("guide_sub_steps").delete().in_("step_id", step_ids).execute()
+            supabase_admin.table("guide_sub_steps").delete().in_("step_id", step_ids).execute()
         
-        supabase.table("guide_tags").delete().eq("guide_id", guide_id).execute()
-        supabase.table("guide_step").delete().eq("guide_id", guide_id).execute()
-        supabase.table("guide").delete().eq("id", guide_id).execute()
+        supabase_admin.table("guide_tags").delete().eq("guide_id", guide_id).execute()
+        supabase_admin.table("guide_step").delete().eq("guide_id", guide_id).execute()
+        supabase_admin.table("guide").delete().eq("id", guide_id).execute()
 
         # 5. Dọn dẹp tất cả các file ảnh liên quan trên Storage
         if main_image_url:
@@ -631,7 +565,7 @@ def copy_guide(
         
         # 1. Lấy thông tin bài viết gốc
         guide_res = (
-            supabase.table("guide")
+            supabase_admin.table("guide")
             .select("*")
             .eq("id", guide_id)
             .execute()
@@ -655,7 +589,7 @@ def copy_guide(
         }
         
         # 3. Thêm bản ghi Guide mới
-        insert_guide_res = supabase.table("guide").insert(new_guide_data).execute()
+        insert_guide_res = supabase_admin.table("guide").insert(new_guide_data).execute()
         if not insert_guide_res.data:
             raise HTTPException(status_code=500, detail="Không thể tạo bản sao bài viết.")
             
@@ -664,7 +598,7 @@ def copy_guide(
         
         # 4. Sao chép các bước lớn (public.guide_step)
         steps_res = (
-            supabase.table("guide_step")
+            supabase_admin.table("guide_step")
             .select("*")
             .eq("guide_id", guide_id)
             .order("step_number")
@@ -688,7 +622,7 @@ def copy_guide(
                 for step in old_steps
             ]
             
-            insert_steps_res = supabase.table("guide_step").insert(new_steps_payload).execute()
+            insert_steps_res = supabase_admin.table("guide_step").insert(new_steps_payload).execute()
             new_steps = insert_steps_res.data or []
 
             step_id_map = {
@@ -700,7 +634,7 @@ def copy_guide(
             old_step_ids = list(step_id_map.keys())
             if old_step_ids:
                 sub_steps_res = (
-                    supabase.table("guide_sub_steps")
+                    supabase_admin.table("guide_sub_steps")
                     .select("*")
                     .in_("step_id", old_step_ids)
                     .order("sub_order")
@@ -718,15 +652,7 @@ def copy_guide(
                         }
                         for sub_step in sub_steps_res.data
                     ]
-                    supabase.table("guide_sub_steps").insert(new_sub_steps_payload).execute()
-
-        # 6. Tự động đồng bộ Tags cho bài viết mới
-        if new_guide_data["printer_model_id"]:
-            auto_generate_and_link_tags(
-                new_guide_id, 
-                new_guide_data["printer_model_id"], 
-                new_guide_data["title"]
-            )
+                    supabase_admin.table("guide_sub_steps").insert(new_sub_steps_payload).execute()
 
         return {
             "success": True,
@@ -756,9 +682,9 @@ def view_guide(
 ):
     # 1. Query bài viết cơ bản
     res = (
-        supabase
+        supabase_admin
         .table("guide")
-        .select("*, guide_tags(tag_id, tags(*))")
+        .select("*")
         .eq("id", guide_id)
         .execute()
     )
@@ -773,7 +699,7 @@ def view_guide(
     if created_by_id:
         try:
             author_res = (
-                supabase
+                supabase_admin
                 .table("quan_tri_vien")
                 .select("ho_ten, username")
                 .eq("id", created_by_id)
@@ -790,7 +716,7 @@ def view_guide(
     guide["printer_name"] = "Không rõ máy"
     if guide.get("printer_model_id") is not None:
         printer = (
-            supabase
+            supabase_admin
             .table("printer_model")
             .select("brand, model")
             .eq("id", guide["printer_model_id"])

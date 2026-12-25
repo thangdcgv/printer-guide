@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status, Query
 from fastapi.responses import HTMLResponse
 
 from app.config import templates
-from app.database import supabase
+from app.database import supabase_admin
 from app.routers.permissions import require_permission
 
 logger = logging.getLogger(__name__)
@@ -48,7 +48,7 @@ def get_feedbacks(
 ):
     """Lấy danh sách phản hồi từ người dùng cho Admin Dashboard."""
     try:
-        query = supabase.table("feedbacks").select("*", count="exact")
+        query = supabase_admin.table("feedbacks").select("*", count="exact")
         
         if is_processed is not None:
             query = query.eq("is_processed", is_processed)
@@ -79,7 +79,7 @@ def mark_feedback_processed(
 ):
     """Đánh dấu một phản hồi đã được xử lý."""
     try:
-        res = supabase.table("feedbacks").update({"is_processed": True}).eq(
+        res = supabase_admin.table("feedbacks").update({"is_processed": True}).eq(
             "id", feedback_id
         ).execute()
         
@@ -116,7 +116,7 @@ def delete_feedback(
 ):
     """Xóa phản hồi rác/spam."""
     try:
-        res = supabase.table("feedbacks").delete().eq("id", feedback_id).execute()
+        res = supabase_admin.table("feedbacks").delete().eq("id", feedback_id).execute()
         if not res.data:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

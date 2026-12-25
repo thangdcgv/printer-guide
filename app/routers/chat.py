@@ -1,11 +1,14 @@
+import logging
+
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from app.services.ai_service import search_guides_and_answer
 
 router = APIRouter(prefix="/api/chat", tags=["AI Chatbot"])
+logger = logging.getLogger(__name__)
 
 class ChatRequest(BaseModel):
-    message: str
+    message: str = Field(..., min_length=1, max_length=500)
 
 # Danh sách từ khóa nhận diện
 SALES_KEYWORDS = ["mua", "bán", "báo giá", "giá bao nhiêu", "đặt mua", "mua hàng", "tư vấn mua"]
@@ -22,24 +25,39 @@ def chat_bot_endpoint(payload: ChatRequest):
     # 1. Nhận diện nhu cầu MUA HÀNG / BÁO GIÁ
     if any(kw in msg_lower for kw in SALES_KEYWORDS):
         reply = (
-            "Dạ, để nhận báo giá tốt nhất và tư vấn đặt mua máy in, bạn vui lòng liên hệ bộ phận Bán hàng Đại Thành qua Zalo/SĐT:\n\n"
-            "• **Tư vấn bán hàng 01:** [0908 762 316](https://zalo.me/0908762316)\n"
-            "• **Tư vấn bán hàng 02:** [0902 724 806](https://zalo.me/0902724806)"
+            "Dạ, để nhận báo giá và tư vấn đặt mua máy in, bạn vui lòng liên hệ bộ phận Bán hàng Đại Thành:"
         )
-        return {"success": True, "reply": reply}
+        return {
+            "success": True,
+            "reply": reply,
+            "sources": [
+                {"title": "Tư vấn bán hàng 01 · 0908 762 316", "url": "https://zalo.me/0908762316"},
+                {"title": "Tư vấn bán hàng 02 · 0902 724 806", "url": "https://zalo.me/0902724806"},
+            ],
+        }
 
     # 2. Nhận diện nhu cầu HỖ TRỢ KỸ THUẬT / BẢO HÀNH
     if any(kw in msg_lower for kw in TECH_KEYWORDS) and ("sdt" in msg_lower or "sửa" in msg_lower or "gặp" in msg_lower or "liên hệ" in msg_lower or "zalo" in msg_lower or "bảo hành" in msg_lower):
         reply = (
-            "Dạ, bạn có thể kết nối trực tiếp với Đội ngũ Kỹ thuật Đại Thành qua Zalo/SĐT để được hỗ trợ trực tuyến:\n\n"
-            "• **Kỹ thuật Lắp đặt:** [0795 570 380](https://zalo.me/0795570380)\n"
-            "• **Sửa chữa & Bảo hành:** [0795 570 381](https://zalo.me/0795570381)"
+            "Dạ, bạn có thể kết nối trực tiếp với Đội ngũ Kỹ thuật Đại Thành để được hỗ trợ:"
         )
-        return {"success": True, "reply": reply}
+        return {
+            "success": True,
+            "reply": reply,
+            "sources": [
+                {"title": "Kỹ thuật lắp đặt · 0795 570 380", "url": "https://zalo.me/0795570380"},
+                {"title": "Sửa chữa & bảo hành · 0795 570 381", "url": "https://zalo.me/0795570381"},
+            ],
+        }
 
     # 3. Nếu không phải từ khóa liên hệ -> Tra cứu tài liệu bằng AI như bình thường
     try:
-        reply = search_guides_and_answer(user_msg)
-        return {"success": True, "reply": reply}
-    except Exception as exc:
-        return {"success": False, "reply": "Xin lỗi, hệ thống AI đang bận. Vui lòng thử lại sau!"}
+        result = search_guides_and_answer(user_msg)
+        return {"success": True, **result}
+    except Exception:
+        logger.exception("Lỗi xử lý tin nhắn chatbot.")
+        return {
+            "success": False,
+            "reply": "Xin lỗi, hiện không thể tìm tài liệu hoặc tạo phản hồi. Vui lòng thử lại sau.",
+            "sources": [],
+        }

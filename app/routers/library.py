@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request, HTTPException, Form, Depends, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.config import templates
-from app.database import supabase
+from app.database import supabase_admin
 from app.routers.permissions import require_permission
 
 logger = logging.getLogger(__name__)
@@ -74,7 +74,7 @@ def library_home(
 
             # Gộp lấy thư mục hiện tại và thư mục con trong 1 query
             f_res = (
-                supabase.table("library_folder")
+                supabase_admin.table("library_folder")
                 .select("*")
                 .or_(f"id.eq.{folder_id},parent_id.eq.{folder_id}")
                 .order("sort_order")
@@ -91,7 +91,7 @@ def library_home(
 
             # CHỈ lấy tài nguyên nằm TRONG thư mục này (cố định thứ tự)
             r_res = (
-                supabase.table("library_resource")
+                supabase_admin.table("library_resource")
                 .select("*")
                 .eq("folder_id", folder_id)
                 .order("title")
@@ -101,7 +101,7 @@ def library_home(
         else:
             # Ở thư mục gốc (Root): lấy các thư mục có parent_id là NULL
             sf_res = (
-                supabase.table("library_folder")
+                supabase_admin.table("library_folder")
                 .select("*")
                 .is_("parent_id", None)
                 .order("sort_order")
@@ -111,7 +111,7 @@ def library_home(
 
             # CHỈ lấy tài nguyên nằm ở gốc (folder_id là NULL)
             r_res = (
-                supabase.table("library_resource")
+                supabase_admin.table("library_resource")
                 .select("*")
                 .is_("folder_id", None)
                 .order("title")
@@ -166,7 +166,7 @@ def create_folder_submit(
     parsed_parent_id = _parse_optional_int(parent_id, "Thư mục cha")
 
     try:
-        supabase.table("library_folder").insert({
+        supabase_admin.table("library_folder").insert({
             "name": clean_name,
             "parent_id": parsed_parent_id,
             "description": description.strip() if description and description.strip() else None,
@@ -191,7 +191,7 @@ def create_resource_page(
     current_user: dict = Depends(require_permission("library_files_create")),
 ):
     try:
-        folders_res = supabase.table("library_folder").select("id, name").order("name").execute()
+        folders_res = supabase_admin.table("library_folder").select("id, name").order("name").execute()
         folders = folders_res.data or []
     except Exception as e:
         logger.error("Lỗi khi lấy danh sách thư mục: %s", e, exc_info=True)
@@ -224,7 +224,7 @@ def create_resource_submit(
     parsed_folder_id = _parse_optional_int(folder_id, "Thư mục")
 
     try:
-        supabase.table("library_resource").insert({
+        supabase_admin.table("library_resource").insert({
             "title": clean_title,
             "folder_id": parsed_folder_id,
             "resource_type": clean_type,
@@ -250,7 +250,7 @@ def edit_folder_page(
     folder_id: int,
     current_user: dict = Depends(require_permission("library_files_edit")),
 ):
-    f_res = supabase.table("library_folder").select("*").eq("id", folder_id).execute()
+    f_res = supabase_admin.table("library_folder").select("*").eq("id", folder_id).execute()
     if not f_res.data:
         raise HTTPException(status_code=404, detail="Không tìm thấy thư mục")
 
@@ -275,7 +275,7 @@ def edit_folder_submit(
     clean_name = _require_non_empty(name, "Tên thư mục")
 
     try:
-        f_res = supabase.table("library_folder").update({
+        f_res = supabase_admin.table("library_folder").update({
             "name": clean_name,
             "description": description.strip() if description and description.strip() else None,
         }).eq("id", folder_id).execute()
@@ -298,7 +298,7 @@ def delete_folder(
     current_user: dict = Depends(require_permission("library_files_delete")),
 ):
     try:
-        f_res = supabase.table("library_folder").delete().eq("id", folder_id).execute()
+        f_res = supabase_admin.table("library_folder").delete().eq("id", folder_id).execute()
         if not f_res.data:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy thư mục.")
         parent_id = f_res.data[0].get("parent_id")
@@ -326,11 +326,11 @@ def edit_resource_page(
     resource_id: int,
     current_user: dict = Depends(require_permission("library_files_edit")),
 ):
-    r_res = supabase.table("library_resource").select("*").eq("id", resource_id).execute()
+    r_res = supabase_admin.table("library_resource").select("*").eq("id", resource_id).execute()
     if not r_res.data:
         raise HTTPException(status_code=404, detail="Không tìm thấy tài nguyên")
 
-    folders_res = supabase.table("library_folder").select("id, name").order("name").execute()
+    folders_res = supabase_admin.table("library_folder").select("id, name").order("name").execute()
     folders = folders_res.data or []
 
     return templates.TemplateResponse(
@@ -361,7 +361,7 @@ def edit_resource_submit(
     parsed_folder_id = _parse_optional_int(folder_id, "Thư mục")
 
     try:
-        res = supabase.table("library_resource").update({
+        res = supabase_admin.table("library_resource").update({
             "title": clean_title,
             "folder_id": parsed_folder_id,
             "resource_type": clean_type,
@@ -389,7 +389,7 @@ def delete_resource(
     current_user: dict = Depends(require_permission("library_files_delete")),
 ):
     try:
-        r_res = supabase.table("library_resource").delete().eq("id", resource_id).execute()
+        r_res = supabase_admin.table("library_resource").delete().eq("id", resource_id).execute()
         if not r_res.data:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy tài nguyên.")
         folder_id = r_res.data[0].get("folder_id")

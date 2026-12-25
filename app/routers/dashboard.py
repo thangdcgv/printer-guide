@@ -26,7 +26,7 @@ def _sanitize_page_url(raw_url: Optional[str]) -> Optional[str]:
     )
 
 from app.config import templates
-from app.database import supabase
+from app.database import supabase, supabase_admin
 from app.routers.permissions import can_access, require_permission
 
 logger = logging.getLogger(__name__)
@@ -297,7 +297,7 @@ def create_user_feedback(payload: FeedbackCreateSchema):
             "is_processed": False,
         }
 
-        res = supabase.table("feedbacks").insert(new_feedback).execute()
+        res = supabase_admin.table("feedbacks").insert(new_feedback).execute()
 
         if not res.data:
             raise HTTPException(

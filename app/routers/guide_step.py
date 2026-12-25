@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
 from app.config import templates
-from app.database import supabase
+from app.database import supabase_admin
 from app.routers.permissions import can_modify_guide, require_permission
 from app.services.storage_service import delete_image_from_supabase, upload_image_to_supabase
 
@@ -73,7 +73,7 @@ def _check_guide_permission(
     action: str = "edit",
 ) -> dict:
     """Kiểm tra quyền chỉnh sửa/xóa các bước của bài viết theo RBAC + chính chủ."""
-    res = supabase.table("guide").select(select_fields).eq("id", guide_id).limit(1).execute()
+    res = supabase_admin.table("guide").select(select_fields).eq("id", guide_id).limit(1).execute()
     if not res.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy bài viết.")
 
@@ -97,7 +97,7 @@ def _check_guide_permission(
 
 def _verify_step_belongs_to_guide(step_id: int, guide_id: int) -> dict:
     res = (
-        supabase.table("guide_step")
+        supabase_admin.table("guide_step")
         .select("*")
         .eq("id", step_id)
         .eq("guide_id", guide_id)
@@ -110,7 +110,7 @@ def _verify_step_belongs_to_guide(step_id: int, guide_id: int) -> dict:
 
 
 def _verify_sub_step_belongs_to_guide(sub_step_id: int, guide_id: int) -> dict:
-    res = supabase.table("guide_sub_steps").select("*").eq("id", sub_step_id).limit(1).execute()
+    res = supabase_admin.table("guide_sub_steps").select("*").eq("id", sub_step_id).limit(1).execute()
     if not res.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy bước con.")
     sub = res.data[0]
@@ -246,7 +246,7 @@ def get_sub_steps_batch(step_ids: List[int]) -> dict:
         return {}
     try:
         response = (
-            supabase.table("guide_sub_steps")
+            supabase_admin.table("guide_sub_steps")
             .select("*")
             .in_("step_id", step_ids)
             .order("sub_order", desc=False)
@@ -283,7 +283,7 @@ def list_guide_steps(
 
     # 2. Lấy danh sách các bước thuộc bài hướng dẫn (ổn định thứ tự bằng id khi trùng step_number)
     steps_res = (
-        supabase.table("guide_step")
+        supabase_admin.table("guide_step")
         .select("*")
         .eq("guide_id", guide_id)
         .order("step_number")
@@ -342,7 +342,7 @@ def reorder_guide_steps(
 
     try:
         rows = (
-            supabase.table("guide_step")
+            supabase_admin.table("guide_step")
             .select("id, guide_id")
             .in_("id", payload.ordered_ids)
             .execute()
@@ -363,7 +363,7 @@ def reorder_guide_steps(
         _check_guide_permission(resolved_guide_id, current_user)
 
         all_steps = (
-            supabase.table("guide_step")
+            supabase_admin.table("guide_step")
             .select("id")
             .eq("guide_id", resolved_guide_id)
             .execute()
@@ -378,7 +378,7 @@ def reorder_guide_steps(
             )
 
         for index, step_id in enumerate(payload.ordered_ids, start=1):
-            supabase.table("guide_step").update(
+            supabase_admin.table("guide_step").update(
                 {"step_number": index}
             ).eq("id", step_id).eq("guide_id", resolved_guide_id).execute()
 
@@ -446,7 +446,7 @@ async def add_guide_step(
     try:
         # Tự động đẩy lùi các bước cũ nếu trùng hoặc lớn hơn step_number
         existing_steps = (
-            supabase.table("guide_step")
+            supabase_admin.table("guide_step")
             .select("id, step_number")
             .eq("guide_id", guide_id)
             .gte("step_number", step_number)
@@ -455,7 +455,7 @@ async def add_guide_step(
         )
         if existing_steps.data:
             for s in existing_steps.data:
-                supabase.table("guide_step").update(
+                supabase_admin.table("guide_step").update(
                     {"step_number": s["step_number"] + 1}
                 ).eq("id", s["id"]).eq("guide_id", guide_id).execute()
 
@@ -471,7 +471,7 @@ async def add_guide_step(
             "is_active": _is_active_flag(is_active),
         }
 
-        supabase.table("guide_step").insert(step_data).execute()
+        supabase_admin.table("guide_step").insert(step_data).execute()
         return RedirectResponse(url=f"/admin/guide-step?guide_id={guide_id}", status_code=status.HTTP_303_SEE_OTHER)
     except Exception as e:
         for u in uploaded_urls:
@@ -578,7 +578,7 @@ async def update_guide_step(
     }
 
     try:
-        supabase.table("guide_step").update(step_data).eq("id", step_id).eq("guide_id", guide_id).execute()
+        supabase_admin.table("guide_step").update(step_data).eq("id", step_id).eq("guide_id", guide_id).execute()
         for img_url in set(old_image_urls) - set(final_image_urls):
             _safe_delete_image(img_url)
         return RedirectResponse(url=f"/admin/guide-step?guide_id={guide_id}", status_code=status.HTTP_303_SEE_OTHER)
@@ -601,12 +601,12 @@ def delete_guide_step(
 
     try:
         # 1. Thu thập ảnh của các bước nhỏ trước khi xóa
-        sub_res = supabase.table("guide_sub_steps").select("image_url").eq("step_id", step_id).execute()
+        sub_res = supabase_admin.table("guide_sub_steps").select("image_url").eq("step_id", step_id).execute()
         sub_step_images = [sub["image_url"] for sub in (sub_res.data or []) if sub.get("image_url")]
 
         # 2. Xóa bản ghi trong Database (bước con trước -> bước lớn sau)
-        supabase.table("guide_sub_steps").delete().eq("step_id", step_id).execute()
-        supabase.table("guide_step").delete().eq("id", step_id).eq("guide_id", guide_id).execute()
+        supabase_admin.table("guide_sub_steps").delete().eq("step_id", step_id).execute()
+        supabase_admin.table("guide_step").delete().eq("id", step_id).eq("guide_id", guide_id).execute()
 
         # 3. Dọn ảnh trên Storage (lỗi Storage không làm trả HTTP 500 giả)
         for img_url in set(step_images + sub_step_images):
@@ -668,7 +668,7 @@ async def add_sub_step(
     }
 
     try:
-        supabase.table("guide_sub_steps").insert(sub_data).execute()
+        supabase_admin.table("guide_sub_steps").insert(sub_data).execute()
         return RedirectResponse(url=f"/admin/guide-step?guide_id={guide_id}", status_code=status.HTTP_303_SEE_OTHER)
     except Exception as e:
         if uploaded_new_url:
@@ -723,7 +723,7 @@ async def update_sub_step(
     }
 
     try:
-        supabase.table("guide_sub_steps").update(sub_data).eq("id", sub_id).eq("step_id", old_sub["step_id"]).execute()
+        supabase_admin.table("guide_sub_steps").update(sub_data).eq("id", sub_id).eq("step_id", old_sub["step_id"]).execute()
         if old_image_url and old_image_url != clean_image_url:
             _safe_delete_image(old_image_url)
         return RedirectResponse(url=f"/admin/guide-step?guide_id={guide_id}", status_code=status.HTTP_303_SEE_OTHER)
@@ -745,7 +745,7 @@ def delete_sub_step(
     image_url = old_sub.get("image_url")
 
     try:
-        supabase.table("guide_sub_steps").delete().eq("id", sub_step_id).eq("step_id", old_sub["step_id"]).execute()
+        supabase_admin.table("guide_sub_steps").delete().eq("id", sub_step_id).eq("step_id", old_sub["step_id"]).execute()
         if image_url:
             _safe_delete_image(image_url)
         return RedirectResponse(url=f"/admin/guide-step?guide_id={guide_id}", status_code=status.HTTP_303_SEE_OTHER)

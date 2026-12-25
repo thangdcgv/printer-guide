@@ -7,7 +7,7 @@ from app.utils import normalize_text
 from app.validators import validate_printer
 import re
 
-from app.database import supabase
+from app.database import supabase_admin
 from app.routers.permissions import require_permission
 
 _require_printer_view = require_permission("library_printer_view")
@@ -34,7 +34,7 @@ def list_printer(
     safe_search = re.sub(r'[,()."\'\\*%]', "", search).strip()
 
     try:
-        query = supabase.table("printer_model").select("id, brand, model, description")
+        query = supabase_admin.table("printer_model").select("id, brand, model, description")
 
         if safe_search:
             query = query.or_(f"brand.ilike.%{safe_search}%,model.ilike.%{safe_search}%")
@@ -48,7 +48,7 @@ def list_printer(
         if not safe_search and not brand:
             brand_source = printers
         else:
-            brand_source = supabase.table("printer_model").select("brand").execute().data or []
+            brand_source = supabase_admin.table("printer_model").select("brand").execute().data or []
 
         brands_list = sorted({item["brand"] for item in brand_source if item.get("brand")})
     except Exception as e:
@@ -125,7 +125,7 @@ def printer_create_post(
 
     # Kiểm tra trùng lặp model
     existing = (
-        supabase.table("printer_model")
+        supabase_admin.table("printer_model")
         .select("id")
         .eq("brand", brand)
         .eq("model", model)
@@ -148,7 +148,7 @@ def printer_create_post(
         )
 
     try:
-        supabase.table("printer_model").insert(
+        supabase_admin.table("printer_model").insert(
             {
                 "brand": brand,
                 "model": model,
@@ -186,7 +186,7 @@ def update_printer(
     id: int,
     current_user: dict = Depends(_require_printer_edit),
 ):
-    result = supabase.table("printer_model").select("*").eq("id", id).execute()
+    result = supabase_admin.table("printer_model").select("*").eq("id", id).execute()
     if not result.data:
         raise HTTPException(status_code=404, detail="Không tìm thấy model máy in")
 
@@ -220,7 +220,7 @@ def printer_edit_post(
     errors = validate_printer(brand, model) or {}
 
     existing = (
-        supabase.table("printer_model")
+        supabase_admin.table("printer_model")
         .select("id")
         .eq("brand", brand)
         .eq("model", model)
@@ -251,7 +251,7 @@ def printer_edit_post(
 
     try:
         res = (
-            supabase.table("printer_model")
+            supabase_admin.table("printer_model")
             .update(
                 {
                     "brand": brand,
@@ -285,7 +285,7 @@ def printer_delete_post(
 ):
     try:
         used_res = (
-            supabase.table("guide")
+            supabase_admin.table("guide")
             .select("id")
             .eq("printer_model_id", id)
             .limit(1)
@@ -297,7 +297,7 @@ def printer_delete_post(
                 detail="Không thể xóa model đang có bài hướng dẫn liên kết.",
             )
 
-        res = supabase.table("printer_model").delete().eq("id", id).execute()
+        res = supabase_admin.table("printer_model").delete().eq("id", id).execute()
         if not res.data:
             raise HTTPException(status_code=404, detail="Không tìm thấy model máy in")
 
