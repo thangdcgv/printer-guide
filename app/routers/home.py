@@ -10,6 +10,7 @@ import os
 
 from fastapi import APIRouter, Request, HTTPException, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
+from postgrest.exceptions import APIError
 
 from app.config import templates
 from app.database import supabase
@@ -243,7 +244,7 @@ def view_guide_detail(request: Request, guide_ref: str):
     try:
         guide_res = (
             supabase.table("guide")
-            .select("id, title, description, image_url, video_url, is_active, is_pinned, sort_order, created_at, created_by, updated_by, printer_model_id, printer_model(brand, model), quan_tri_vien!created_by(ho_ten), nguoi_sua:quan_tri_vien!updated_by(ho_ten)")
+            .select("id, title, description, image_url, video_url, is_active, is_pinned, sort_order, created_at, created_by, printer_model_id, printer_model(brand, model), quan_tri_vien!created_by(ho_ten)")
             .eq("id", guide_id)
             .eq("is_active", True)
             .execute()
@@ -251,6 +252,40 @@ def view_guide_detail(request: Request, guide_ref: str):
         if not guide_res.data:
             raise HTTPException(status_code=404, detail="Không tìm thấy bài hướng dẫn hoặc bài viết đã bị ẩn")
         guide = guide_res.data[0]
+
+        # updated_by có thể chưa tồn tại trên DB cũ. Tách truy vấn để route
+        # vẫn hoạt động trước khi migration schema được áp dụng.
+        guide["nguoi_sua"] = None
+        updated_by_id = None
+        try:
+            updater_id_res = (
+                supabase.table("guide")
+                .select("updated_by")
+                .eq("id", guide_id)
+                .limit(1)
+                .execute()
+            )
+            if updater_id_res.data:
+                updated_by_id = updater_id_res.data[0].get("updated_by")
+        except APIError as e:
+            if e.code != "42703":
+                raise
+            logger.warning(f"Schema guide.updated_by chưa tồn tại; bỏ qua người sửa guide #{guide_id}")
+
+        if updated_by_id is not None:
+            try:
+                updater_res = (
+                    supabase_admin
+                    .table("quan_tri_vien")
+                    .select("ho_ten")
+                    .eq("id", updated_by_id)
+                    .limit(1)
+                    .execute()
+                )
+                if updater_res.data:
+                    guide["nguoi_sua"] = updater_res.data[0]
+            except Exception as e:
+                logger.warning(f"Lỗi khi lấy người sửa guide #{guide_id}: {e}")
 
     except HTTPException:
         raise
