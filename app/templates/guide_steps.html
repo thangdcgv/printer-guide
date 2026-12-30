@@ -220,7 +220,7 @@
             </div>
 
             <!-- Chỉ hiển thị nút Thêm bước mới nếu người dùng là Admin/KTV đã đăng nhập -->
-            {% if user and (user.role in ['admin', 'super admin', 'system admin'] or (guide.created_by and guide.created_by == user.id)) %}
+            {% if perms.edit_steps %}
             <button type="button" data-next-step="{{ steps | length + 1 }}" onclick="openAddModal(this)" class="btn-primary-modern shadow-sm">
                 <svg style="width:18px;height:18px;" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
                 Thêm bước mới
@@ -267,7 +267,7 @@
                         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1;">
                             
                             <!-- 🖐️ Tay cầm kéo thả (Chỉ Admin hoặc Tác giả mới kéo thả sắp xếp) -->
-                            {% if user and (user.role == 'admin' or user.role == 'super admin' or user.role == 'system admin' or (guide.created_by and guide.created_by == user.id)) %}
+                            {% if perms.edit_steps %}
                             <span class="drag-handle" title="Kéo để đổi vị trí" style="font-size: 1.25rem; user-select: none; cursor: grab;">⋮⋮</span>
                             {% endif %}
                             
@@ -404,7 +404,7 @@
                                     </div>
 
                                     <!-- Chế độ chỉnh sửa ý nhỏ (Chỉ Admin hoặc Tác giả) -->
-                                    {% if user and (user.role == 'admin' or user.role == 'system admin' or user.role == 'super admin' or (guide.created_by and guide.created_by == user.id)) %}
+                                    {% if perms.edit_steps %}
                                     <form id="sub-step-edit-{{ sub.id }}" action="/admin/sub-steps/{{ sub.id }}/update" method="POST" enctype="multipart/form-data" style="display: none; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px;">
                                         <input type="hidden" name="guide_id" value="{{ guide.id }}">
                                         
@@ -431,7 +431,7 @@
                             {% endif %}
 
                             <!-- Form thêm nhanh bước con (Chỉ Admin hoặc Tác giả) -->
-                            {% if user and (user.role == 'admin' or user.role == 'super admin' or user.role == 'system admin' or (guide.created_by and guide.created_by == user.id)) %}
+                            {% if perms.edit_steps %}
                             <form action="/admin/{{ step.id }}/sub-steps/add" method="POST" enctype="multipart/form-data" class="sub-step-add-form" style="background: #f1f5f9; padding: 10px; border-radius: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                                 <input type="hidden" name="guide_id" value="{{ guide.id }}">
                                 
