@@ -192,16 +192,19 @@ def can_modify_guide(
 ) -> bool:
     """
     Kiểm tra quyền sửa/ghim/xóa 1 bài viết cụ thể:
-    - Nếu có quyền 'library_guide_manage_all' -> bỏ qua kiểm tra chính chủ.
-    - Ngược lại: phải có quyền tương ứng (edit/delete) VÀ là chính tác giả.
+    - Sửa/ghim: chỉ cần có quyền 'library_guide_edit'; phạm vi phòng ban do can_access quyết định.
+    - Xóa: giữ nguyên quy tắc chính chủ hoặc quyền manage_all.
     """
     if not user or not isinstance(user, dict):
         return False
 
+    action_key = "library_guide_delete" if action == "delete" else "library_guide_edit"
+    if action != "delete":
+        return can_access(action_key, user)
+
     if can_access("library_guide_manage_all", user):
         return True
 
-    action_key = "library_guide_delete" if action == "delete" else "library_guide_edit"
     if not can_access(action_key, user):
         return False
 

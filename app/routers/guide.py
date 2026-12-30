@@ -694,23 +694,26 @@ def view_guide(
 
     guide = res.data[0]
 
-    # 2. Lấy thông tin Tác giả
+    # 2. Lấy thông tin người tạo và người sửa gần nhất
     created_by_id = guide.get("created_by")
-    if created_by_id:
+    updated_by_id = guide.get("updated_by")
+    person_ids = {int(v) for v in (created_by_id, updated_by_id) if v is not None and str(v).isdigit()}
+    person_map = {}
+    if person_ids:
         try:
-            author_res = (
+            people_res = (
                 supabase_admin
                 .table("quan_tri_vien")
-                .select("ho_ten, username")
-                .eq("id", created_by_id)
+                .select("id, ho_ten, username")
+                .in_("id", list(person_ids))
                 .execute()
             )
-            guide["quan_tri_vien"] = author_res.data[0] if author_res.data else None
+            person_map = {str(p["id"]): p for p in (people_res.data or [])}
         except Exception as e:
-            logger.warning(f"Lỗi khi lấy tác giả cho guide #{guide_id}: {e}")
-            guide["quan_tri_vien"] = None
-    else:
-        guide["quan_tri_vien"] = None
+            logger.warning(f"Lỗi khi lấy người tạo/người sửa cho guide #{guide_id}: {e}")
+
+    guide["quan_tri_vien"] = person_map.get(str(created_by_id)) if created_by_id is not None else None
+    guide["nguoi_sua"] = person_map.get(str(updated_by_id)) if updated_by_id is not None else None
 
     # 3. Lấy thông tin máy in
     guide["printer_name"] = "Không rõ máy"
@@ -731,6 +734,9 @@ def view_guide(
         {
             "request": request,
             "user": current_user,
-            "guide": guide
+            "guide": guide,
+            "perms": {
+                "edit_steps": can_modify_guide(guide.get("created_by"), current_user, action="edit"),
+            },
         }
     )

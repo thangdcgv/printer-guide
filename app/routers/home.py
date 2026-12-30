@@ -243,7 +243,7 @@ def view_guide_detail(request: Request, guide_ref: str):
     try:
         guide_res = (
             supabase.table("guide")
-            .select("id, title, description, image_url, video_url, is_active, is_pinned, sort_order, created_at, printer_model_id, printer_model(brand, model), quan_tri_vien!created_by(ho_ten)")
+            .select("id, title, description, image_url, video_url, is_active, is_pinned, sort_order, created_at, created_by, updated_by, printer_model_id, printer_model(brand, model), quan_tri_vien!created_by(ho_ten), nguoi_sua:quan_tri_vien!updated_by(ho_ten)")
             .eq("id", guide_id)
             .eq("is_active", True)
             .execute()
