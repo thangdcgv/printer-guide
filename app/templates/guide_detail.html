@@ -587,6 +587,14 @@
     display: none;
 }
 
+.print-only-qr {
+    display: none;
+}
+
+.print-only-download-link {
+    display: none;
+}
+
 @media print {
     @page {
         size: A4;
@@ -625,6 +633,58 @@
         margin-bottom: 12px;
         font-size: 0.78rem;
         color: #334155;
+    }
+
+    .print-only-qr {
+        display: flex !important;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 12px;
+        padding: 8px 10px;
+        border: 1px solid #94a3b8;
+        border-radius: 6px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        color: #0f172a;
+        font-size: 0.78rem;
+    }
+
+    .print-only-qr img {
+        width: 82px;
+        height: 82px;
+        flex: 0 0 82px;
+        image-rendering: pixelated;
+    }
+
+    .print-only-qr-url,
+    .print-only-download-link a {
+        overflow-wrap: anywhere;
+        word-break: break-all;
+    }
+
+    .print-only-download-link {
+        display: flex !important;
+        margin: 6px 0 10px;
+        padding: 7px 9px;
+        border: 1px solid #cbd5e1;
+        border-radius: 5px;
+        font-size: 0.76rem;
+        color: #0f172a;
+        align-items: center;
+        gap: 8px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .print-only-download-details {
+        min-width: 0;
+    }
+
+    .print-only-download-link a {
+        display: block;
+        margin-top: 3px;
+        color: #1d4ed8 !important;
+        text-decoration: underline;
     }
 
     .guide-detail-wrapper {
@@ -711,6 +771,17 @@
                 <span id="printGuideUrl"
                       data-guide-id="{{ guide.id if guide is defined and guide and guide.id is defined else '' }}"
                       data-guide-path="{{ canonical_path if canonical_path is defined and canonical_path else (guide_path(guide.id, guide.title) if (guide_path is defined and guide is defined and guide and guide.id is defined) else '') }}"></span>
+            </div>
+
+            {% set article_path = canonical_path if canonical_path is defined and canonical_path else guide_path(guide.id, guide.title) %}
+            {% set article_url = canonical_url if canonical_url is defined and canonical_url else (request.url.scheme ~ '://' ~ request.url.netloc ~ article_path) %}
+            <div class="print-only-qr">
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&amp;margin=4&amp;data={{ article_url|urlencode }}"
+                     alt="Mã QR mở bài hướng dẫn trực tuyến">
+                <div>
+                    <strong>Quét mã để xem bài viết, video và các hướng dẫn khác</strong>
+                    <div class="print-only-qr-url">{{ article_url }}</div>
+                </div>
             </div>
 
             <div class="d-flex justify-content-between align-items-start gap-2 mb-2 flex-wrap">
@@ -956,6 +1027,24 @@
                         <a href="{{ step.download_url.strip() }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success text-white text-decoration-none d-inline-flex align-items-center gap-1">
                             📥 Tải xuống bộ cài / File
                         </a>
+                        <button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                                data-download-url="{{ step.download_url.strip() }}"
+                                onclick="copyDownloadUrl(this)">
+                            📋 Sao chép link tải
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                                data-download-url="{{ step.download_url.strip() }}"
+                                data-download-title="Driver / tệp - {{ guide.title }} (bước {{ step.step_number }})"
+                                onclick="shareDownloadUrl(this)">
+                            ↗ Chia sẻ link
+                        </button>
+                    </div>
+                    <div class="print-only-download-link">
+                        <div class="print-only-download-details">
+                            <strong>Link tải driver / tệp cho bước {{ step.step_number }}:</strong>
+                            <a href="{{ step.download_url.strip() }}">{{ step.download_url.strip() }}</a>
+                            <span>Quét mã QR bài viết ở đầu tài liệu, mở bước này rồi chọn “Sao chép link tải” hoặc “Chia sẻ link” để gửi sang máy tính.</span>
+                        </div>
                     </div>
                     {% endif %}
 
@@ -1270,6 +1359,37 @@ function copyPublicLink(guideId) {
     }).catch(() => {
         prompt("Sao chép liên kết:", shareUrl);
     });
+}
+
+async function copyDownloadUrl(button) {
+    const downloadUrl = button && button.dataset ? button.dataset.downloadUrl : '';
+    if (!downloadUrl) return;
+
+    try {
+        await navigator.clipboard.writeText(downloadUrl);
+        const originalText = button.textContent;
+        button.textContent = '✓ Đã sao chép link';
+        setTimeout(() => { button.textContent = originalText; }, 2200);
+    } catch (err) {
+        window.prompt('Sao chép link tải driver / tệp:', downloadUrl);
+    }
+}
+
+async function shareDownloadUrl(button) {
+    const downloadUrl = button && button.dataset ? button.dataset.downloadUrl : '';
+    const title = button && button.dataset ? button.dataset.downloadTitle : 'Link tải driver / tệp';
+    if (!downloadUrl) return;
+
+    if (navigator.share) {
+        try {
+            await navigator.share({ title, text: title, url: downloadUrl });
+            return;
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+        }
+    }
+
+    await copyDownloadUrl(button);
 }
 
 function populatePrintHeaderUrl() {
